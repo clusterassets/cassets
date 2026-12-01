@@ -31,7 +31,7 @@ function resolveAlias(from, specifier, contents, names) {
     const middle = star < 0 ? '' : specifier.slice(star, specifier.length - (pattern.length - star - 1));
     for (const target of targets) {
       if (typeof target !== 'string') continue;
-      const base = path.normalize(path.join(config.base, target.replace('*', middle)));
+      const base = path.normalize(path.join(config.base, target.replace(/\*/g, middle)));
       if (base === '..' || base.startsWith('../') || path.isAbsolute(base)) continue;
       const found = RESOLUTIONS.map(ext => base + ext).find(candidate => names.has(candidate));
       if (found) return found;
