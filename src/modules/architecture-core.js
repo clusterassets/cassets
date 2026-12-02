@@ -33,7 +33,7 @@ function aliasCandidates(from, specifier, contents) {
     const middle = star < 0 ? '' : specifier.slice(star, specifier.length - (pattern.length - star - 1));
     for (const target of targets.slice(0, 16)) {
       if (typeof target !== 'string') continue;
-      candidates.push(path.normalize(path.join(config.base, target.replace(/\\*/g, middle))));
+      candidates.push(path.normalize(path.join(config.base, target.replace(/\*/g, middle))));
     }
   }
   if (config.base !== '.') candidates.push(path.normalize(path.join(config.base, specifier)));
