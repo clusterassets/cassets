@@ -53,3 +53,23 @@ test('does not resolve aliases outside scanned workspace', () => {
   });
   assert.equal(graph.edges.length, 0);
 });
+
+test('unresolved mapped alias is not reported as external package', () => {
+  const graph = discover({
+    'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['src/*'] } } }),
+    'src/index.ts': "import x from '@/missing';\nimport React from 'react';"
+  });
+  assert.equal(graph.edges.length, 0);
+  assert.equal(graph.unresolved.length, 1);
+  assert.equal(graph.unresolved[0].reason, 'unresolved-local-alias');
+  assert.deepEqual(graph.external.map(item => item.specifier), ['react']);
+});
+test('nested tsconfig resolves within its project directory', () => {
+  const graph = discover({
+    'apps/web/tsconfig.json': JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '@/*': ['src/*'] } } }),
+    'apps/web/src/main.ts': "import x from '@/utils';",
+    'apps/web/src/utils.ts': 'export default 1;'
+  });
+  assert.equal(graph.edges.length, 1);
+  assert.equal(graph.edges[0].to, 'apps/web/src/utils.ts');
+});
