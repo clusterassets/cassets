@@ -16,7 +16,7 @@ async function scanWorkspace(folder, options = {}) {
   const uris = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, '**/*'), ignored, Math.min(maxFiles * 8, 8000));
   const candidates = uris.filter(uri => {
     const file = uri.path.split('/').pop();
-    return analyzerFor(file) || manifests.includes(file) || /\.(?:yaml|yml)$/.test(file);
+    return analyzerFor(file) || manifests.includes(file) || file === 'tsconfig.json' || /\.(?:yaml|yml)$/.test(file);
   });
   let skipped = 0;
   for (const uri of candidates.slice(0, maxFiles)) {
