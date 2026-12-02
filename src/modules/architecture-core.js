@@ -7,12 +7,13 @@ function normalize(value) { return String(value).replace(/\\/g, '/').replace(/^\
 function extractDependencies(source) { return analyzeFile('source.ts', source).references; }
 
 function tsconfigFor(from, contents) {
-  const dirs = path.dirname(from).split('/');
+  const dir = path.dirname(from);
+  const dirs = dir === '.' ? [] : dir.split('/');
   for (let i = dirs.length; i >= 0; i--) {
     const name = [...dirs.slice(0, i), 'tsconfig.json'].join('/');
     if (!contents.has(name)) continue;
     try {
-      const config = JSON.parse(contents.get(name).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '$1'));
+      const config = JSON.parse(contents.get(name));
       const opts = config.compilerOptions || {};
       const configDir = path.dirname(name) === '.' ? '' : path.dirname(name);
       return { base: path.normalize(path.join(configDir, opts.baseUrl || '.')), paths: opts.paths || {} };
@@ -20,29 +21,28 @@ function tsconfigFor(from, contents) {
   }
   return null;
 }
-function resolveAlias(from, specifier, contents, names) {
+function aliasCandidates(from, specifier, contents) {
   const config = tsconfigFor(from, contents);
-  if (!config) return null;
+  if (!config) return [];
+  const candidates = [];
   for (const [pattern, targets] of Object.entries(config.paths)) {
     const star = pattern.indexOf('*');
     const matches = star < 0 ? specifier === pattern :
       specifier.startsWith(pattern.slice(0, star)) && specifier.endsWith(pattern.slice(star + 1));
     if (!matches || !Array.isArray(targets)) continue;
     const middle = star < 0 ? '' : specifier.slice(star, specifier.length - (pattern.length - star - 1));
-    for (const target of targets) {
+    for (const target of targets.slice(0, 16)) {
       if (typeof target !== 'string') continue;
-      const base = path.normalize(path.join(config.base, target.replace(/\*/g, middle)));
-      if (base === '..' || base.startsWith('../') || path.isAbsolute(base)) continue;
-      const found = RESOLUTIONS.map(ext => base + ext).find(candidate => names.has(candidate));
-      if (found) return found;
+      candidates.push(path.normalize(path.join(config.base, target.replace(/\\*/g, middle))));
     }
   }
-  if (config.base && config.base !== '.') {
-    const base = path.normalize(path.join(config.base, specifier));
-    if (base !== '..' && !base.startsWith('../') && !path.isAbsolute(base))
-      return RESOLUTIONS.map(ext => base + ext).find(candidate => names.has(candidate)) || null;
-  }
-  return null;
+  if (config.base !== '.') candidates.push(path.normalize(path.join(config.base, specifier)));
+  return candidates.filter(base => base !== '..' && !base.startsWith('../') && !path.isAbsolute(base));
+}
+function resolveAlias(from, specifier, contents, names) {
+  const candidates = aliasCandidates(from, specifier, contents);
+  const target = candidates.flatMap(base => RESOLUTIONS.map(ext => base + ext)).find(candidate => names.has(candidate));
+  return { target: target || null, localCandidate: candidates.length > 0 };
 }
 
 function discover(files, options = {}) {
@@ -64,14 +64,15 @@ function discover(files, options = {}) {
       const isLocal = specifier.startsWith('.') || dep.kind === 'include' ||
         (analyzed.analyzer === 'rust' && (specifier.startsWith('crate::') || specifier.startsWith('self::')));
       if (!isLocal) {
-        const aliasTarget = analyzed.analyzer === 'javascript' ? resolveAlias(from, specifier, contents, names) : null;
-        if (aliasTarget) {
-          edges.push({ from, to: aliasTarget, kind: dep.kind,
+        const alias = analyzed.analyzer === 'javascript' ? resolveAlias(from, specifier, contents, names) : { target: null, localCandidate: false };
+        if (alias.target) {
+          edges.push({ from, to: alias.target, kind: dep.kind,
             evidence: { file: from, line: dep.line, specifier, analyzer: analyzed.analyzer },
             confidence: 'static-reference' });
           continue;
         }
-        external.push({ from, specifier, kind: dep.kind, line: dep.line, analyzer: analyzed.analyzer });
+        if (alias.localCandidate) unresolved.push({ from, specifier, kind: dep.kind, line: dep.line, reason: 'unresolved-local-alias', analyzer: analyzed.analyzer });
+        else external.push({ from, specifier, kind: dep.kind, line: dep.line, analyzer: analyzed.analyzer });
         continue;
       }
       let base;
