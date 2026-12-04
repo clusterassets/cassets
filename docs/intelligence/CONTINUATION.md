@@ -58,3 +58,6 @@ PR53 merged at 28a724cfda7e6a54879102a328aa3394d6c82e8b; four head checks PASS. 
 
 ## Session 017 — ACTIVE RESUME CHECKPOINT
 PR54 merged at 25155a3f8239962c4fd9fc96932bf07645b8a262; four head checks PASS. P08 prioritizes dependency map, visible file selector, full admitted-file search (1000), explicit Find and match count, progressive disclosure of symbols/evidence/coverage, saved expansion and focus, nonce stylesheet. New CI/UAT UNVERIFIED. Next G2 verify PR then P09 potential disconnected code indicators. No dependencies or commercial work.
+
+## Session 018 — ACTIVE RESUME CHECKPOINT
+User approved colorful iconic UI with Tabler Icons. PR55 remains open; extended P08 in place with 15 upstream MIT SVGs, license/blob provenance, shared icon helper, theme-aware metric tiles, icon-led controls and disclosure headings. Apply same visual language to remaining CodeSight surfaces as they are implemented; preserve labels/accessibility and evidence semantics. CI and actual visual UAT UNVERIFIED. Next G2 verify revised P08 then P09. No new package dependency.
