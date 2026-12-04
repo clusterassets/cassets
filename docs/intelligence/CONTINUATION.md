@@ -16,3 +16,6 @@ PR #41 merged at 774c5b2d62a1017d2d92224465f98793c4eca9e6. Focused audit recorde
 
 ## Session 003
 PR42 merged at 8c523023614ecd83e533c614936f8af4dc909abf. A03 inventory-level audit and A04 scoped reconciliation recorded; exhaustive source/test review remains UNVERIFIED. A05 pending owner acceptance of scoped audit and P03a plan. Next G2: P03a only after acceptance, no dependency or storage decision. CI evidence in AUDIT.md; no local execution. Coding gate remains closed until acceptance.
+
+## Session 004
+PR43 merged at 80c252cd807999d754b727ccbcf4a83775291570; merge treated as acceptance of scoped audit. P03a projection and three test cases committed. No dependency or UI changes. Execution UNVERIFIED; require CI and review before merge. Next G2: verify P03a then P03b integration; preserve legacy graph authority.
