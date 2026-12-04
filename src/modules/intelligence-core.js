@@ -101,7 +101,25 @@ function extractEnvNames(text) {
   return [...names].sort();
 }
 
+// Shared framework signals; callers supply only already-read manifest/config evidence.
+function frameworkSignals(pkg, pyText, flags = {}) {
+  const deps={...(pkg?.dependencies||{}),...(pkg?.devDependencies||{})};
+  const scripts=pkg?.scripts||{};
+  return {
+    typescript:!!deps.typescript||!!flags.tsconfig,
+    react:!!deps.react,
+    vite:!!flags.vite||!!deps.vite,
+    next:!!flags.next||!!deps.next,
+    eslint:!!deps.eslint||/\beslint\b/.test(scripts.lint||''),
+    vitest:!!deps.vitest||/\bvitest\b/.test(scripts.test||''),
+    jest:!!deps.jest||/\bjest\b/.test(scripts.test||''),
+    fastapi:/fastapi/i.test(pyText||''),
+    pytest:/pytest/i.test(pyText||'')||!!flags.pytest,
+    ruff:/ruff/i.test(pyText||'')
+  };
+}
 module.exports = {
+  frameworkSignals,
   normalizeVersion,
   parseGoVersion,
   parsePythonRequires,
