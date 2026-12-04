@@ -1,0 +1,26 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {createSymbolCache}=require('../../src/modules/architecture-provider');
+test('cache is bounded, isolated, versioned and rejects stale writes',()=>{
+  let time=0;
+  const cache=createSymbolCache(()=>time);
+  const doc=()=>({version:1,languageId:'javascript',isClosed:false});
+  const value={status:'available',documentVersion:1,symbols:[{name:'a'}]};
+  const a=doc();
+  const put=d=>cache.put(d,'root',value,cache.epoch());
+  put(a);
+  const hit=cache.get(a,'root');
+  hit.symbols[0].name='changed';
+  assert.equal(cache.get(a,'root').symbols[0].name,'a');
+  assert.equal(cache.get(doc(),'root'),null);
+  assert.equal(cache.get(a,'other'),null);
+  put(a); a.version=2; assert.equal(cache.get(a,'root'),null); a.version=1;
+  put(a); time=15000; assert.equal(cache.get(a,'root'),null);
+  put(a); for(let i=0;i<8;i++) put(doc());
+  assert.equal(cache.get(a,'root'),null);
+  const ticket=cache.epoch(); cache.clear();
+  cache.put(a,'root',value,ticket); assert.equal(cache.get(a,'root'),null);
+  cache.put(a,'root',{...value,truncated:true},cache.epoch()); assert.equal(cache.get(a,'root'),null);
+  put(a); a.isClosed=true; assert.equal(cache.get(a,'root'),null);
+});

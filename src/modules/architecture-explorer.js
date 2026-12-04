@@ -5,7 +5,7 @@ const { neighborhood, detail } = require('./architecture-view-core');
 const { layout } = require('./architecture-visual-core');
 const { safeRelative, knownSource, boundedLine, containedSource } = require('./architecture-navigation');
 const crypto = require('node:crypto');
-const { requestDocumentSymbols } = require('./architecture-provider');
+const { requestDocumentSymbols, createSymbolCache } = require('./architecture-provider');
 const { analyzerFor, manifests } = require('./architecture-analyzers');
 
 async function scanWorkspace(folder, options = {}) {
@@ -165,7 +165,7 @@ ${graph.inventory ? '<p>Inventory: ' + Object.entries(graph.inventory.counts).ma
 <label for="kind">Relationship</label><select id="kind"><option value="all">All</option>${kinds.map(k => '<option value="'+escapeHtml(k)+'" '+(kind===k?'selected':'')+'>'+escapeHtml(k)+'</option>').join('')}</select>
 <button id="mermaid">Export Mermaid</button></details>
 <section><h2>${escapeHtml(selected)}</h2><p>Type: ${escapeHtml(item?.node.type || 'unknown')} · Analyzer: ${escapeHtml(item?.node.analyzer || 'none')}</p><p>Incoming: ${item?.incoming.length || 0} · Outgoing: ${item?.outgoing.length || 0} · View: ${slice.nodes.length} nodes, ${slice.edges.length} edges ${slice.truncated ? '(bounded)' : ''}</p></section>
-<section><h2>File symbols</h2><button id="symbols" ${selected && symbolResult?.status !== "loading" ? "" : "disabled"}>Inspect symbols</button><p>${escapeHtml(symbolResult?.status || "Not requested")} · Provider coverage unknown</p>${symbolResult?.truncated ? "<p>Results bounded.</p>" : ""}<ul>${symbolRows}</ul></section>
+<section><h2>File symbols</h2><button id="symbols" ${selected && symbolResult?.status !== "loading" ? "" : "disabled"}>Inspect symbols</button><p>${escapeHtml(symbolResult?.status || "Not requested")} ${symbolResult?.cacheHit ? "· Cached (session)" : ""} · Provider coverage unknown</p>${symbolResult?.truncated ? "<p>Results bounded.</p>" : ""}<ul>${symbolRows}</ul></section>
 <section><h2>Symbol relationships</h2>${semantic ? '<p>Canonical live overlay: ' + semantic.entities.filter(e=>e.kind==='SYMBOL').length + ' symbols · ' + (semantic.relationships.length-graph.intelligence.relationships.length) + ' additional candidate edges</p>' : ''}${semanticMap(graph.intelligence,semantic,relationshipResult?.selectedIndex)}<p>${escapeHtml(relationshipResult?.status || 'Not requested')} · ${escapeHtml(relationshipResult?.kind || '')} · ${escapeHtml(relationshipResult?.name || '')} · Provider coverage unknown</p>${relationshipResult?.truncated ? '<p>Results bounded.</p>' : ''}<ul>${(relationshipResult?.relationships || []).map((r,i) => '<li>' + (r.file ? '<button data-target="'+i+'">Open target</button> ' : '') + (r.callsiteFile && r.callsites?.length ? '<button data-site="'+i+'">Open first evidence</button> ' : '') + escapeHtml(r.name) + ' · ' + escapeHtml(r.file || 'Outside admitted graph / unresolved') + ' · Line ' + r.line + '</li>').join('')}</ul></section>
 <section><h2>Dependency map</h2><small>Bounded to 90 nodes / 180 edges. Select nodes to explore. Zoom and pan are local to the graph. ${visual.truncated ? 'View truncated.' : ''}</small>
 <div class="actions"><button id="zoom-in">Zoom +</button><button id="zoom-out">Zoom −</button><button id="zoom-reset">Reset view</button></div>
@@ -187,18 +187,22 @@ async function showArchitectureExplorer(folder, options = {}) {
   const nonce = crypto.randomBytes(16).toString('hex');
   let selected = result.nodes.find(n => /(?:^|\/)(?:server|app|index|main)\.[cm]?[jt]sx?$/.test(n.id))?.id || result.nodes[0]?.id || '';
   let direction = 'both', depth = 1, type = 'all', kind = 'all';
+  const symbolCache = createSymbolCache();
   let relationshipResult = null;
   let symbolResult = null, generation = 0, disposed = false;
   const render = () => { if (!disposed) panel.webview.html = view(result, selected, direction, depth, nonce, type, kind, symbolResult, relationshipResult); };
   const invalidate = () => { generation++; symbolResult = null; relationshipResult = null; };
   const changes = vscode.workspace.onDidChangeTextDocument(e => {
+    symbolCache.clear();
     if (relationshipResult || (selected && e.document.uri.toString() === vscode.Uri.joinPath(folder.uri, selected).toString())) { invalidate(); render(); }
   });
-  const roots = vscode.workspace.onDidChangeWorkspaceFolders(() => { invalidate(); render(); });
+  const roots = vscode.workspace.onDidChangeWorkspaceFolders(() => { symbolCache.clear(); invalidate(); render(); });
+  const closed = vscode.workspace.onDidCloseTextDocument(() => { symbolCache.clear(); invalidate(); render(); });
+  const configuration = vscode.workspace.onDidChangeConfiguration(() => { symbolCache.clear(); invalidate(); render(); });
   const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder,'**/*'));
-  const diskChanged = () => { if (symbolResult || relationshipResult) { invalidate(); render(); } };
+  const diskChanged = () => { symbolCache.clear(); if (symbolResult || relationshipResult) { invalidate(); render(); } };
   watcher.onDidChange(diskChanged); watcher.onDidCreate(diskChanged); watcher.onDidDelete(diskChanged);
-  panel.onDidDispose(() => { disposed = true; invalidate(); changes.dispose(); roots.dispose(); watcher.dispose(); });
+  panel.onDidDispose(() => { disposed = true; invalidate(); symbolCache.clear(); changes.dispose(); roots.dispose(); closed.dispose(); configuration.dispose(); watcher.dispose(); });
   panel.webview.onDidReceiveMessage(async message => {
     if (!vscode.workspace.workspaceFolders?.some(f => f.uri.toString() === result.folderUri)) return;
     if (!message || typeof message.action !== 'string') return;
@@ -218,7 +222,7 @@ async function showArchitectureExplorer(folder, options = {}) {
       const ticket = ++generation, file = selected;
       relationshipResult = null;
       symbolResult = { status: 'loading', symbols: [] }; render();
-      const response = await requestDocumentSymbols(vscode, folder, result, file);
+      const response = await requestDocumentSymbols(vscode, folder, result, file, {cache:symbolCache});
       if (disposed || ticket !== generation || selected !== file) return;
       symbolResult = response; render();
     } else if (message.action === 'relationships') {

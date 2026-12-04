@@ -38,6 +38,33 @@ function normalizeSymbols(raw, document) {
   return { symbols, truncated, rejected };
 }
 
+// Panel-owned cache. Document object identity prevents version reuse after reopen.
+function createSymbolCache(now = () => require('node:perf_hooks').performance.now()) {
+  const entries = new Map();
+  let epoch = 0;
+  return {
+    epoch: () => epoch,
+    clear() { epoch++; entries.clear(); },
+    get(document, root) {
+      const entry = entries.get(document);
+      if (!entry) return null;
+      entries.delete(document);
+      if (entry.root !== root || entry.version !== document.version ||
+          entry.language !== document.languageId || document.isClosed || now() >= entry.expires) return null;
+      entries.set(document,entry);
+      return structuredClone(entry.value);
+    },
+    put(document, root, value, ticket) {
+      if (ticket !== epoch || document.isClosed || value.status !== 'available' ||
+          value.truncated || value.rejected || value.documentVersion !== document.version) return;
+      entries.delete(document);
+      entries.set(document,{root,version:document.version,language:document.languageId,
+        expires:now()+15000,value:structuredClone(value)});
+      while (entries.size>8) entries.delete(entries.keys().next().value);
+    }
+  };
+}
+
 // One outstanding provider operation across the extension. A deadline does not
 // cancel VS Code's provider; retain the slot until the underlying promise settles.
 let pending = false;
@@ -48,6 +75,8 @@ async function requestDocumentSymbols(vscode, folder, graph, file, options = {})
   const rootPresent = () => vscode.workspace.workspaceFolders?.some(f => f.uri.toString() === folder.uri.toString());
   if (!vscode.workspace.isTrusted || !rootPresent() || graph.folderUri !== folder.uri.toString() ||
       !safeRelative(file) || /[:\x00-\x1f\x7f]/.test(file) || !knownSource(graph,file)) return result('restricted');
+  const cache = options.relationship ? null : options.cache;
+  const cacheEpoch = cache?.epoch();
   pending = true;
   let providerStarted = false, timedOut = false, timer;
   try {
@@ -66,6 +95,8 @@ async function requestDocumentSymbols(vscode, folder, graph, file, options = {})
       }));
       subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => { stale = true; }));
       if (!vscode.workspace.isTrusted || !rootPresent()) return result('restricted');
+      const cached = cache?.get(document,graph.folderUri);
+      if (cached && cache.epoch() === cacheEpoch) return {...cached,cacheHit:true};
       const operation = Promise.resolve().then(async () => {
         if (!options.relationship) return vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider',uri);
         const p = options.symbol?.selectionRange?.start;
@@ -123,7 +154,9 @@ async function requestDocumentSymbols(vscode, folder, graph, file, options = {})
         return result(relationships.length ? 'available' : 'empty',{relationships,rejected,truncated:response.raw.length>300 || evidenceTruncated, file, documentVersion:version});
       }
       const normalized = normalizeSymbols(response.raw,document);
-      return result(normalized.symbols.length ? 'available' : 'empty', { ...normalized, file, documentVersion: version, language: document.languageId });
+      const value = result(normalized.symbols.length ? 'available' : 'empty', { ...normalized, file, documentVersion: version, language: document.languageId });
+      cache?.put(document,graph.folderUri,value,cacheEpoch);
+      return value;
     } finally {
       clearTimeout(timer);
       for (const subscription of subscriptions) subscription.dispose();
@@ -131,4 +164,4 @@ async function requestDocumentSymbols(vscode, folder, graph, file, options = {})
   } catch { return result('error'); }
   finally { if (!providerStarted || !timedOut) pending = false; }
 }
-module.exports = { normalizeSymbols, requestDocumentSymbols };
+module.exports = { normalizeSymbols, requestDocumentSymbols, createSymbolCache };
