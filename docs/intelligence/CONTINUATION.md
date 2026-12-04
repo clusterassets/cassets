@@ -46,3 +46,6 @@ PR49 merged at 240c938bbb6ce58cb0a06957af749d97939de2b3; four head checks PASS. 
 
 ## Session 013 — ACTIVE RESUME CHECKPOINT
 PR50 merged at 179f41f0e3a388a098000f15853d478a538a0d9e; four head checks PASS. P05c first increment: ephemeral canonical semantic overlay, bounded callsite spans, shared slot retained through normalization, conservative cross-file edit invalidation. New CI/UAT UNVERIFIED. Next G2 P05c completion: render semantic graph from overlay, safe target navigation and verify remaining evidence/deadline limitations before P06 cache. No dependencies or commercial work.
+
+## Session 014 — ACTIVE RESUME CHECKPOINT
+PR51 merged at 3dd30332ba40cd7367e95747d31642c6ec2720a1; four head checks PASS. P05c.2 bounded selected-symbol map and evidence buttons added to existing Explorer, guarded target navigation and disk watcher invalidation; rendering fixture added. New CI/UAT UNVERIFIED. Next G2 verify PR then P06 bounded session cache; preserve conservative invalidation, address deadline and cross-file freshness limitations before release. No dependencies or commercial work.

@@ -1,0 +1,3 @@
+# Session 014
+G0/G1 unchanged; G2 verify P05c.2 then P06.
+Log: verified PR51 merge and four head checks; reused Explorer and canonical overlay; added 24-edge selected-symbol SVG, target and first evidence buttons, trust/root/generation/containment/size/range checks, disk watcher disposal, rendering fixture. PASS Git writes and prior CI; UNVERIFIED new CI, real UI and navigation lifecycle. Decisions: bounded static SVG with adjacent interactive evidence controls, conservative root-wide disk invalidation. Risks: broad watcher overhead unmeasured, cross-file freshness depends on delivered events, target spans validated only on navigation, no hard deadline for filesystem operations, file-symbol candidates not full semantic resolution. No dependencies or commercial work.
