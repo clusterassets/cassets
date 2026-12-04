@@ -5,6 +5,7 @@ const { neighborhood, detail } = require('./architecture-view-core');
 const { layout } = require('./architecture-visual-core');
 const { safeRelative, knownSource, boundedLine, containedSource } = require('./architecture-navigation');
 const crypto = require('node:crypto');
+const { requestDocumentSymbols } = require('./architecture-provider');
 const { analyzerFor, manifests } = require('./architecture-analyzers');
 
 async function scanWorkspace(folder, options = {}) {
@@ -87,7 +88,10 @@ function mermaid(result) {
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 }
-function view(graph, selected, direction, depth, nonce, type = 'all', kind = 'all') {
+function symbolKind(kind) {
+  return ['File','Module','Namespace','Package','Class','Method','Property','Field','Constructor','Enum','Interface','Function','Variable','Constant','String','Number','Boolean','Array','Object','Key','Null','Enum member','Struct','Event','Operator','Type parameter'][kind] || 'Symbol';
+}
+function view(graph, selected, direction, depth, nonce, type = 'all', kind = 'all', symbolResult = null) {
   const slice = neighborhood(graph, selected, direction, depth);
   const item = detail(graph, selected);
   const visual = layout(graph, selected, direction, depth, type, kind);
@@ -122,6 +126,7 @@ function view(graph, selected, direction, depth, nonce, type = 'all', kind = 'al
     escapeHtml(n.type) + '</text></g>').join('');
   const issues = [...(item?.unresolved || []).map(x => 'Unresolved: ' + x.specifier + ' (line ' + x.line + ')'),
     ...(item?.external || []).map(x => 'External: ' + x.specifier + ' (line ' + x.line + ')')];
+  const symbolRows = (symbolResult?.symbols || []).map((symbol, index) => '<li><button data-symbol="' + index + '">' + escapeHtml(symbol.name) + '</button> · ' + escapeHtml(symbolKind(symbol.kind)) + ' · Line ' + (symbol.selectionRange.start.line + 1) + '</li>').join('');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>CAssets Architecture Explorer</title>
@@ -140,6 +145,7 @@ ${graph.inventory ? '<p>Inventory: ' + Object.entries(graph.inventory.counts).ma
 <label for="kind">Relationship</label><select id="kind"><option value="all">All</option>${kinds.map(k => '<option value="'+escapeHtml(k)+'" '+(kind===k?'selected':'')+'>'+escapeHtml(k)+'</option>').join('')}</select>
 <button id="mermaid">Export Mermaid</button></details>
 <section><h2>${escapeHtml(selected)}</h2><p>Type: ${escapeHtml(item?.node.type || 'unknown')} · Analyzer: ${escapeHtml(item?.node.analyzer || 'none')}</p><p>Incoming: ${item?.incoming.length || 0} · Outgoing: ${item?.outgoing.length || 0} · View: ${slice.nodes.length} nodes, ${slice.edges.length} edges ${slice.truncated ? '(bounded)' : ''}</p></section>
+<section><h2>File symbols</h2><button id="symbols" ${selected && symbolResult?.status !== "loading" ? "" : "disabled"}>Inspect symbols</button><p>${escapeHtml(symbolResult?.status || "Not requested")} · Provider coverage unknown</p>${symbolResult?.truncated ? "<p>Results bounded.</p>" : ""}<ul>${symbolRows}</ul></section>
 <section><h2>Dependency map</h2><small>Bounded to 90 nodes / 180 edges. Select nodes to explore. Zoom and pan are local to the graph. ${visual.truncated ? 'View truncated.' : ''}</small>
 <div class="actions"><button id="zoom-in">Zoom +</button><button id="zoom-out">Zoom −</button><button id="zoom-reset">Reset view</button></div>
 <div id="graph-viewport" tabindex="0" aria-label="Dependency graph; use buttons for zoom" style="overflow:auto;max-height:560px;border:1px solid var(--vscode-panel-border)">
@@ -147,7 +153,7 @@ ${graph.inventory ? '<p>Inventory: ' + Object.entries(graph.inventory.counts).ma
 <defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="currentColor"/></marker></defs>${svgEdges}${svgNodes}</svg></div></section>
 <section><h2>Evidence-linked relationships</h2><table><thead><tr><th>From</th><th>Kind</th><th>To</th><th>Evidence</th></tr></thead><tbody>${lines || '<tr><td colspan="4">No relationships in selected view.</td></tr>'}</tbody></table></section>
 <section><h2>Unresolved / external references</h2><ul>${issues.slice(0,80).map(x=>'<li>'+escapeHtml(x)+'</li>').join('') || '<li>None for selected source.</li>'}</ul></section>
-<script nonce="${nonce}">const api=acquireVsCodeApi();const send=(action,extra={})=>api.postMessage({action,...extra});const saved=api.getState()||{};const focusKey=()=>{const a=document.activeElement;if(!a)return null;if(a.dataset?.node)return {kind:'node',id:a.dataset.node};if(a.dataset?.edge)return {kind:'edge',id:a.dataset.edge};if(a.id)return {kind:'id',id:a.id};return null};const selectState=()=>({selected:document.getElementById('node').value,direction:document.getElementById('direction').value,depth:Number(document.getElementById('depth').value),type:document.getElementById('type').value,kind:document.getElementById('kind').value});const sendSelect=(selected)=>{api.setState({...api.getState(),focus:focusKey()});send('select',{...selectState(),selected})};const search=document.getElementById('search-node');const nodeSelect=document.getElementById('node');search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();for(const option of nodeSelect.options)option.hidden=!!q&&!option.value.toLowerCase().includes(q)});search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();const match=Array.from(nodeSelect.options).find(o=>o.value.toLowerCase().includes(search.value.trim().toLowerCase()));if(match){nodeSelect.value=match.value;sendSelect(match.value)}}});for(const [id,value] of [['show-both','both'],['show-uses','outgoing'],['show-used-by','incoming']])document.getElementById(id).addEventListener('click',()=>{document.getElementById('direction').value=value;sendSelect(nodeSelect.value)});for(const id of ['node','direction','depth','type','kind'])document.getElementById(id).addEventListener('change',()=>sendSelect(document.getElementById('node').value));document.getElementById('open').addEventListener('click',()=>send('open',{file:document.getElementById('node').value,line:1}));document.getElementById('mermaid').addEventListener('click',()=>send('mermaid'));document.querySelectorAll('[data-select]').forEach(b=>b.addEventListener('click',()=>sendSelect(b.dataset.select)));const svg=document.getElementById('architecture-svg');const viewport=document.getElementById('graph-viewport');let scale=Math.max(.4,Math.min(2.5,Number(saved.scale)||1));const apply=()=>{svg.setAttribute('width',String(${visual.width}*scale));svg.setAttribute('height',String(${visual.height}*scale));api.setState({...api.getState(),scale,scrollLeft:viewport.scrollLeft,scrollTop:viewport.scrollTop})};document.getElementById('zoom-in').addEventListener('click',()=>{scale=Math.min(2.5,scale+.2);apply()});document.getElementById('zoom-out').addEventListener('click',()=>{scale=Math.max(.4,scale-.2);apply()});document.getElementById('zoom-reset').addEventListener('click',()=>{scale=1;apply();viewport.scrollTo(0,0)});let dragging=false,startX=0,startY=0,scrollX=0,scrollY=0;viewport.addEventListener('pointerdown',e=>{if(e.target.closest('[data-node]'))return;dragging=true;startX=e.clientX;startY=e.clientY;scrollX=viewport.scrollLeft;scrollY=viewport.scrollTop});viewport.addEventListener('pointermove',e=>{if(dragging){viewport.scrollLeft=scrollX-(e.clientX-startX);viewport.scrollTop=scrollY-(e.clientY-startY)}});viewport.addEventListener('pointerup',()=>dragging=false);viewport.addEventListener('pointercancel',()=>dragging=false);apply();viewport.scrollLeft=Number(saved.scrollLeft)||0;viewport.scrollTop=Number(saved.scrollTop)||0;viewport.addEventListener('scroll',()=>api.setState({...api.getState(),scale,scrollLeft:viewport.scrollLeft,scrollTop:viewport.scrollTop}));svg.querySelectorAll('[data-edge]').forEach(e=>{const open=()=>send('edge',{index:Number(e.dataset.edge)});e.addEventListener('click',open);e.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();open()}})});const restore=()=>{const f=saved.focus;if(!f)return;let target=null;if(f.kind==='id')target=document.getElementById(f.id);else if(f.kind==='node')target=Array.from(svg.querySelectorAll('[data-node]')).find(n=>n.dataset.node===f.id);else if(f.kind==='edge')target=Array.from(svg.querySelectorAll('[data-edge]')).find(n=>n.dataset.edge===f.id);(target||document.getElementById('node')).focus()};svg.querySelectorAll('[data-node]').forEach(n=>{const select=()=>sendSelect(n.dataset.node);n.addEventListener('click',select);n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select()}})});document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>send('open',{file:b.dataset.open,line:Number(b.dataset.line)})));restore();</script>
+<script nonce="${nonce}">const api=acquireVsCodeApi();const send=(action,extra={})=>api.postMessage({action,...extra});const saved=api.getState()||{};const focusKey=()=>{const a=document.activeElement;if(!a)return null;if(a.dataset?.node)return {kind:'node',id:a.dataset.node};if(a.dataset?.edge)return {kind:'edge',id:a.dataset.edge};if(a.id)return {kind:'id',id:a.id};return null};const selectState=()=>({selected:document.getElementById('node').value,direction:document.getElementById('direction').value,depth:Number(document.getElementById('depth').value),type:document.getElementById('type').value,kind:document.getElementById('kind').value});const sendSelect=(selected)=>{api.setState({...api.getState(),focus:focusKey()});send('select',{...selectState(),selected})};const search=document.getElementById('search-node');const nodeSelect=document.getElementById('node');search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();for(const option of nodeSelect.options)option.hidden=!!q&&!option.value.toLowerCase().includes(q)});search.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();const match=Array.from(nodeSelect.options).find(o=>o.value.toLowerCase().includes(search.value.trim().toLowerCase()));if(match){nodeSelect.value=match.value;sendSelect(match.value)}}});for(const [id,value] of [['show-both','both'],['show-uses','outgoing'],['show-used-by','incoming']])document.getElementById(id).addEventListener('click',()=>{document.getElementById('direction').value=value;sendSelect(nodeSelect.value)});for(const id of ['node','direction','depth','type','kind'])document.getElementById(id).addEventListener('change',()=>sendSelect(document.getElementById('node').value));document.getElementById('open').addEventListener('click',()=>send('open',{file:document.getElementById('node').value,line:1}));document.getElementById('symbols').addEventListener('click',()=>send('symbols'));document.querySelectorAll('[data-symbol]').forEach(b=>b.addEventListener('click',()=>send('symbol-open',{index:Number(b.dataset.symbol)})));document.getElementById('mermaid').addEventListener('click',()=>send('mermaid'));document.querySelectorAll('[data-select]').forEach(b=>b.addEventListener('click',()=>sendSelect(b.dataset.select)));const svg=document.getElementById('architecture-svg');const viewport=document.getElementById('graph-viewport');let scale=Math.max(.4,Math.min(2.5,Number(saved.scale)||1));const apply=()=>{svg.setAttribute('width',String(${visual.width}*scale));svg.setAttribute('height',String(${visual.height}*scale));api.setState({...api.getState(),scale,scrollLeft:viewport.scrollLeft,scrollTop:viewport.scrollTop})};document.getElementById('zoom-in').addEventListener('click',()=>{scale=Math.min(2.5,scale+.2);apply()});document.getElementById('zoom-out').addEventListener('click',()=>{scale=Math.max(.4,scale-.2);apply()});document.getElementById('zoom-reset').addEventListener('click',()=>{scale=1;apply();viewport.scrollTo(0,0)});let dragging=false,startX=0,startY=0,scrollX=0,scrollY=0;viewport.addEventListener('pointerdown',e=>{if(e.target.closest('[data-node]'))return;dragging=true;startX=e.clientX;startY=e.clientY;scrollX=viewport.scrollLeft;scrollY=viewport.scrollTop});viewport.addEventListener('pointermove',e=>{if(dragging){viewport.scrollLeft=scrollX-(e.clientX-startX);viewport.scrollTop=scrollY-(e.clientY-startY)}});viewport.addEventListener('pointerup',()=>dragging=false);viewport.addEventListener('pointercancel',()=>dragging=false);apply();viewport.scrollLeft=Number(saved.scrollLeft)||0;viewport.scrollTop=Number(saved.scrollTop)||0;viewport.addEventListener('scroll',()=>api.setState({...api.getState(),scale,scrollLeft:viewport.scrollLeft,scrollTop:viewport.scrollTop}));svg.querySelectorAll('[data-edge]').forEach(e=>{const open=()=>send('edge',{index:Number(e.dataset.edge)});e.addEventListener('click',open);e.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();open()}})});const restore=()=>{const f=saved.focus;if(!f)return;let target=null;if(f.kind==='id')target=document.getElementById(f.id);else if(f.kind==='node')target=Array.from(svg.querySelectorAll('[data-node]')).find(n=>n.dataset.node===f.id);else if(f.kind==='edge')target=Array.from(svg.querySelectorAll('[data-edge]')).find(n=>n.dataset.edge===f.id);(target||document.getElementById('node')).focus()};svg.querySelectorAll('[data-node]').forEach(n=>{const select=()=>sendSelect(n.dataset.node);n.addEventListener('click',select);n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select()}})});document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>send('open',{file:b.dataset.open,line:Number(b.dataset.line)})));restore();</script>
 </body></html>`;
 }
 
@@ -160,12 +166,20 @@ async function showArchitectureExplorer(folder, options = {}) {
   const nonce = crypto.randomBytes(16).toString('hex');
   let selected = result.nodes.find(n => /(?:^|\/)(?:server|app|index|main)\.[cm]?[jt]sx?$/.test(n.id))?.id || result.nodes[0]?.id || '';
   let direction = 'both', depth = 1, type = 'all', kind = 'all';
-  const render = () => { panel.webview.html = view(result, selected, direction, depth, nonce, type, kind); };
+  let symbolResult = null, generation = 0, disposed = false;
+  const render = () => { if (!disposed) panel.webview.html = view(result, selected, direction, depth, nonce, type, kind, symbolResult); };
+  const invalidate = () => { generation++; symbolResult = null; };
+  const changes = vscode.workspace.onDidChangeTextDocument(e => {
+    if (selected && e.document.uri.toString() === vscode.Uri.joinPath(folder.uri, selected).toString()) { invalidate(); render(); }
+  });
+  const roots = vscode.workspace.onDidChangeWorkspaceFolders(() => { invalidate(); render(); });
+  panel.onDidDispose(() => { disposed = true; invalidate(); changes.dispose(); roots.dispose(); });
   panel.webview.onDidReceiveMessage(async message => {
     if (!vscode.workspace.workspaceFolders?.some(f => f.uri.toString() === result.folderUri)) return;
     if (!message || typeof message.action !== 'string') return;
     if (message.action === 'select') {
       if (!result.nodes.some(n => n.id === message.selected)) return;
+      if (selected !== message.selected) invalidate();
       selected = message.selected;
       direction = ['both','incoming','outgoing'].includes(message.direction) ? message.direction : 'both';
       depth = Number.isInteger(message.depth) ? Math.min(4, Math.max(1, message.depth)) : 1;
@@ -174,6 +188,27 @@ async function showArchitectureExplorer(folder, options = {}) {
       type = types.has(message.type) ? message.type : 'all';
       kind = kinds.has(message.kind) ? message.kind : 'all';
       render();
+    } else if (message.action === 'symbols') {
+      if (disposed || !selected || symbolResult?.status === 'loading' || !vscode.workspace.isTrusted) return;
+      const ticket = ++generation, file = selected;
+      symbolResult = { status: 'loading', symbols: [] }; render();
+      const response = await requestDocumentSymbols(vscode, folder, result, file);
+      if (disposed || ticket !== generation || selected !== file) return;
+      symbolResult = response; render();
+    } else if (message.action === 'symbol-open') {
+      if (!vscode.workspace.isTrusted || !knownSource(result, selected) || !Number.isInteger(message.index)) return;
+      const snapshot = symbolResult, symbol = snapshot?.symbols?.[message.index];
+      if (!symbol || snapshot.file !== selected) return;
+      const ticket = generation, uri = vscode.Uri.joinPath(folder.uri, selected);
+      if (!await containedSource(folder.uri, uri)) return;
+      const document = await vscode.workspace.openTextDocument(uri);
+      if (disposed || ticket !== generation || document.version !== snapshot.documentVersion || !vscode.workspace.isTrusted) return;
+      const p = symbol.selectionRange.start;
+      if (p.line >= document.lineCount || p.character > document.lineAt(p.line).text.length) return;
+      const editor = await vscode.window.showTextDocument(document, { preview: true });
+      if (disposed || ticket !== generation || document.version !== snapshot.documentVersion) return;
+      editor.selection = new vscode.Selection(p.line,p.character,p.line,p.character);
+      editor.revealRange(new vscode.Range(p.line,p.character,p.line,p.character));
     } else if (message.action === 'edge') {
       const edges = layout(result, selected, direction, depth, type, kind).edges;
       if (!Number.isInteger(message.index) || message.index < 0 || message.index >= edges.length) return;
