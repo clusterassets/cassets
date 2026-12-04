@@ -259,8 +259,9 @@ async function updateHealthStatus(folder, stack, intelligence) {
   if (!healthStatusItem || !cassetsConfig().get('health.showStatusBar', true)) return;
   try {
     const h = await evaluate(folder, stack, intelligence);
-    healthStatusItem.text = `$(pulse) CAssets ${h.score}`;
-    healthStatusItem.tooltip = `CAssets Project Health: ${h.score}/100 — click for details`;
+    const missingDependencies = stack.node && Object.keys({...stack.package?.dependencies, ...stack.package?.devDependencies}).length > 0 && stack.packageManager === 'npm' && !await exists(vscode.Uri.joinPath(folder.uri, 'node_modules'));
+    healthStatusItem.text = missingDependencies ? '$(warning) CodeSight: Setup required' : '$(pulse) CodeSight: Review readiness';
+    healthStatusItem.tooltip = missingDependencies ? 'npm dependencies: node_modules not found. Click to review setup.' : 'Review workspace readiness and local tool checks';
     healthStatusItem.command = 'cassets.projectHealth';
     healthStatusItem.show();
   } catch {}
@@ -272,7 +273,9 @@ async function projectHealth() {
     const { stack, intelligence, workspaceGraph, prerequisites: prereqResult } = checked;
     const h = await evaluate(folder, stack, intelligence, prereqResult, workspaceGraph);
 
+    const missingDependencies = stack.node && Object.keys({...stack.package?.dependencies, ...stack.package?.devDependencies}).length > 0 && stack.packageManager === 'npm' && !await exists(vscode.Uri.joinPath(folder.uri, 'node_modules'));
     const items = [
+      ...(missingDependencies ? [{label:'$(warning) npm dependencies not installed locally', detail:'node_modules absent. Review repository setup instructions before running npm ci or npm install.'}] : []),
       {
         label: `$(pulse) Overall ${h.score}/100`,
         description: `${folder.name}`,
