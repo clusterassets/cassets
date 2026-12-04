@@ -55,3 +55,6 @@ PR52 merged at e5e6335445535fdae124d8087d0ce021e3a57655; four head checks PASS. 
 
 ## Session 016 — ACTIVE RESUME CHECKPOINT
 PR53 merged at 28a724cfda7e6a54879102a328aa3394d6c82e8b; four head checks PASS. P07 native workspace symbol search integrated in Explorer, shared provider slot, admitted-root filtering, bounded results and guarded navigation. New CI/UAT UNVERIFIED. Next G2 verify PR then P08 simplify existing Explorer UX. No dependencies or commercial work.
+
+## Session 017 — ACTIVE RESUME CHECKPOINT
+PR54 merged at 25155a3f8239962c4fd9fc96932bf07645b8a262; four head checks PASS. P08 prioritizes dependency map, visible file selector, full admitted-file search (1000), explicit Find and match count, progressive disclosure of symbols/evidence/coverage, saved expansion and focus, nonce stylesheet. New CI/UAT UNVERIFIED. Next G2 verify PR then P09 potential disconnected code indicators. No dependencies or commercial work.
