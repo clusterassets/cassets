@@ -1,0 +1,3 @@
+# Session 020
+G0/G1 unchanged; G2 verify P10 then P11.
+Log: verified PR56 merge and four head checks; extracted existing framework rules into shared pure helper, reused in detector and admitted graph manifest/config projection; added visual metrics and navigation, unit fixtures. PASS Git writes and prior CI; UNVERIFIED new CI/UAT. Decisions: exact admitted main/module/types targets only, 100 records per list, nested tsconfig and pytest.ini admission. Risks: Python text heuristic false positives, no exports/bin or framework route resolution, no runtime proof, existing detector now checks tsconfig/pytest.ini even when dependency signals already true, malformed manifests may be omitted from config inventory. No new dependencies or commercial work.
