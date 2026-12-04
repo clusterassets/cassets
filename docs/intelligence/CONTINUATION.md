@@ -40,3 +40,6 @@ PR47 merged at b68c09088eb98886ee63a6ed5de3b9c89cea23c2; all four head workflows
 
 ## Session 011 — ACTIVE RESUME CHECKPOINT
 PR48 merged at 4fb6601553ebaad7a0f513ac75febb046cc21312; four head workflows PASS. P05a selected-file explicit symbol inspection and navigation integrated in existing Explorer, with selection generation, edit/root invalidation and disposal guards. Rendering fixture added; new execution and real UI lifecycle UAT UNVERIFIED. Next G2 verify P05a then P05b selected-symbol call hierarchy/references using native providers and shared bounded request authority. No new dependencies or commercial work.
+
+## Session 012 — ACTIVE RESUME CHECKPOINT
+PR49 merged at 240c938bbb6ce58cb0a06957af749d97939de2b3; four head checks PASS. P05b native selected-symbol references/incoming/outgoing calls integrated in existing Explorer, shared provider slot, ambiguous preparation rejected, outside admitted graph unresolved. Mock fixtures added; new CI and real-provider UAT UNVERIFIED. Next G2 verify P05b then P05c canonical projection with source evidence and bounded relationship normalization; callsite ranges and target navigation remain incomplete. No new dependencies or commercial work.
