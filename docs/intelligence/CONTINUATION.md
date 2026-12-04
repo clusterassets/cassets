@@ -25,3 +25,6 @@ PR44 merged at 7122ab6a85628a39a4ec81f15943c545e8b730ca. PR44 head CI, Extension
 
 ## Session 006
 PR45 merged at b6dd7c2bac3d04f890a52690cf88eeab2715fa11; all four PR head workflows succeeded. P04a bounded inventory classification implemented; exclusions policy reported without fabricated counts, full inventory remains unknown. New tests unverified. Next G2: verify P04a then evaluate semantic adapter options P04b; dependency approval required. Full repository enumeration remains future work.
+
+## Session 007
+PR46 merged at 76d035e60830409abb55b91d455ce0d7da6a27e4; four PR-head workflows succeeded. P04b proposal in SEMANTIC-ADAPTER-DECISION.md. G2 explicit approval of TypeScript runtime dependency and bounded worker approach, then P04b1 metadata/package verification. No dependency or code changes. External docs and benchmarks unverified.
