@@ -22,36 +22,53 @@ async function scanWorkspace(folder, options = {}) {
   };
   const ignored = '**/{node_modules,.git,dist,build,coverage,.next,.turbo,vendor}/**';
   const uris = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, '**/*'), ignored, Math.min(maxFiles * 8, 8000));
-  const candidates = uris.filter(uri => {
-    const file = uri.path.split('/').pop();
-    return analyzerFor(file) || manifests.includes(file) || /\.(?:yaml|yml)$/.test(file);
-  });
-  let skipped = 0;
-  for (const uri of candidates.slice(0, maxFiles)) {
-    const rootPath = folder.uri.path.replace(/\/$/, '');
-    if (!uri.path.startsWith(rootPath + '/')) { skipped++; continue; }
-    const file = uri.path.slice(rootPath.length + 1);
-    if (!safeRelative(file) || /[:\x00-\x1f\x7f]/.test(file)) { skipped++; continue; }
+  const entries = [];
+  const seen = new Set();
+  const rootPath = folder.uri.path.replace(/\/$/, '');
+  const discoveryLimit = Math.min(maxFiles * 8, 8000);
+  let attempted = 0, skipped = 0, deferred = 0;
+  const classifyUri = async uri => {
+    const file = uri.path.startsWith(rootPath + '/') ? uri.path.slice(rootPath.length + 1) : null;
+    const add = (status, reason) => entries.push({ path: file, status, reason });
+    if (!file || !safeRelative(file) || /[:\x00-\x1f\x7f]/.test(file)) {
+      entries.push({ path: null, status: 'unsafe', reason: 'invalid-relative-path' }); skipped++; return;
+    }
+    if (seen.has(file)) return;
+    seen.add(file);
+    const name = file.split('/').pop();
+    if (!analyzerFor(name) && !manifests.includes(name) && !/\.ya?ml$/.test(name) && file !== 'tsconfig.json') {
+      add('unsupported', 'no-reference-analyzer'); return;
+    }
+    if (attempted >= maxFiles) { add('deferred', 'file-budget'); deferred++; return; }
+    attempted++;
     try {
-      if (!await containedSource(folder.uri, uri)) { skipped++; continue; }
+      if (!await containedSource(folder.uri, uri)) { add('unsafe', 'containment-unverified'); skipped++; return; }
       const stat = await vscode.workspace.fs.stat(uri);
-      if (stat.size > maxBytes) { skipped++; continue; }
-      if (!await record(file, uri)) skipped++;
-    } catch { skipped++; }
-  }
+      if (stat.size > maxBytes || !await record(file, uri)) { add('oversized', 'byte-budget'); skipped++; return; }
+      add('analysed', 'included-in-reference-graph');
+    } catch { add('unreadable', 'file-access-failed'); skipped++; }
+  };
+  // Preserve optional root configuration without bypassing the scan budget.
   try {
     const configUri = vscode.Uri.joinPath(folder.uri, 'tsconfig.json');
-    if (await containedSource(folder.uri, configUri)) {
-      const stat = await vscode.workspace.fs.stat(configUri);
-      if (stat.size <= maxBytes && !Object.hasOwn(files, 'tsconfig.json')) await record('tsconfig.json', configUri);
-    }
-  } catch { /* tsconfig is optional */ }
+    await vscode.workspace.fs.stat(configUri);
+    await classifyUri(configUri);
+  } catch { /* optional configuration absent or inaccessible; discovery may still report it */ }
+  for (const uri of [...uris].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) {
+    await classifyUri(uri);
+  }
+  const counts = { analysed: 0, unsupported: 0, unsafe: 0, oversized: 0, unreadable: 0, deferred: 0 };
+  for (const entry of entries) counts[entry.status]++;
+  const inventory = { entries, counts, discoveredUris: uris.length, discoveryLimit,
+    discoveryTruncated: uris.length >= discoveryLimit,
+    exclusions: { glob: ignored, count: null, reason: 'excluded paths not enumerated by discovery' },
+    scope: 'returned-discovery-and-optional-root-config', completeness: 'unknown' };
   const result = discover(files, { maxEdges: options.maxEdges || 4000 });
   const scan = { ...result, scannedFiles: Object.keys(files).length, skippedFiles: skipped,
-    truncated: result.truncated || candidates.length > maxFiles || uris.length >= Math.min(maxFiles * 8, 8000), folder: folder.name, folderUri: folder.uri.toString() };
+    inventory, truncated: result.truncated || deferred > 0 || inventory.discoveryTruncated, folder: folder.name, folderUri: folder.uri.toString() };
   const intelligence = projectIntelligence(scan, scan.folderUri, hashes);
   return { ...scan, intelligence: { ...intelligence, completeness: { ...intelligence.completeness,
-    scannedFiles: scan.scannedFiles, skippedFiles: scan.skippedFiles, inventoryCompleteness: 'unknown' } } };
+    scannedFiles: scan.scannedFiles, skippedFiles: scan.skippedFiles, inventoryCounts: counts, inventoryCompleteness: 'unknown' } } };
 }
 
 function mermaid(result) {
@@ -111,6 +128,7 @@ function view(graph, selected, direction, depth, nonce, type = 'all', kind = 'al
 <style nonce="${nonce}">body{font-family:var(--vscode-font-family);color:var(--vscode-foreground);background:var(--vscode-editor-background);padding:20px}input{background:var(--vscode-input-background);color:var(--vscode-input-foreground);padding:8px;max-width:100%}.toolbar,.quick-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}details{margin:12px 0;padding:10px;border:1px solid var(--vscode-panel-border)}button[aria-pressed=true]{outline:2px solid var(--vscode-focusBorder)}button,select{background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:0;padding:6px;margin:3px;max-width:100%}button{cursor:pointer}table{border-collapse:collapse;width:100%}td,th{padding:7px;border-bottom:1px solid var(--vscode-panel-border);text-align:left;overflow-wrap:anywhere}section{margin:16px 0;border:1px solid var(--vscode-panel-border);padding:12px}small{color:var(--vscode-descriptionForeground)}</style></head><body>
 <h1>Architecture Explorer</h1><small>Static, provisional source references only. No runtime behavior or conformance is implied. ${graph.truncated ? 'Scan truncated.' : ''}</small>
 <p>${graph.intelligence ? 'Intelligence schema v' + graph.intelligence.schemaVersion + ' · ' + graph.intelligence.entities.length + ' indexed files · Inventory completeness unknown' : 'Legacy graph'} </p>
+${graph.inventory ? '<p>Inventory: ' + Object.entries(graph.inventory.counts).map(([status,count]) => escapeHtml(status) + ': ' + count).join(' · ') + ' · Excluded paths not enumerated</p>' : ''}
 <p>${graph.nodes.length} files · ${graph.edges.length} local edges · ${graph.unresolved.length} unresolved · ${graph.external.length} external</p>
 <div class="toolbar"><label for="search-node">Find a file or module</label><input id="search-node" type="search" placeholder="Search files…" aria-controls="node"><button id="open">Open source</button></div>
 <div class="quick-actions" role="group" aria-label="Connection direction"><button id="show-both" aria-pressed="${direction==='both'}">Connections</button><button id="show-uses" aria-pressed="${direction==='outgoing'}">Uses</button><button id="show-used-by" aria-pressed="${direction==='incoming'}">Used by</button></div>
