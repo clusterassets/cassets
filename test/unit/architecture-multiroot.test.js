@@ -32,11 +32,11 @@ test('two workspace roots scan independently and exclude symlink escape', async 
   };
   const original=Module._load;
   Module._load=function(request,parent,isMain){if(request==='vscode')return vscode;return original.apply(this,arguments);};
-  let scanWorkspace;
+  let scanWorkspace, view;
   try {
     const file=require.resolve('../../src/modules/architecture-explorer');
     delete require.cache[file];
-    scanWorkspace=require(file).scanWorkspace;
+    ({scanWorkspace, view}=require(file));
     t.after(()=>{delete require.cache[file];});
   } finally { Module._load=original; }
   const first=await scanWorkspace(folders[0]);
@@ -68,6 +68,13 @@ test('two workspace roots scan independently and exclude symlink escape', async 
   assert.ok(limited.inventory.counts.deferred > 0);
   assert.equal(limited.truncated, true);
   assert.equal(limited.inventory.entries.length, Object.values(limited.inventory.counts).reduce((a,b)=>a+b,0));
+  const html = view(first,'a.js','both',1,'fixture','all','all',{status:'available',symbols:[{name:'<script>bad</script>',kind:11,selectionRange:{start:{line:0,character:0}}}],truncated:true});
+  assert.ok(html.includes('Inspect symbols'));
+  assert.ok(html.includes('&lt;script&gt;bad&lt;/script&gt;'));
+  assert.ok(!html.includes('<script>bad</script>'));
+  assert.ok(html.includes('data-symbol="0"'));
+  assert.ok(html.includes('Results bounded.'));
+  assert.ok(view(first,'a.js','both',1,'fixture').includes('Not requested'));
   vscode.workspace.isTrusted = false;
   await assert.rejects(scanWorkspace(folders[0]), /Workspace Trust/);
 });

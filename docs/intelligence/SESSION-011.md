@@ -1,0 +1,3 @@
+# Session 011
+G0/G1 unchanged; G2 verify P05a then P05b.
+Log: verified PR48 merge and four successful head workflows; reused existing Explorer and provider adapter; added explicit symbol inspection, escaped symbol names/kind/line, source jump with version/containment checks, selection generation and edit/root/disposal invalidation; extended multiroot rendering fixture. PASS Git writes and previous CI; UNVERIFIED new CI, lifecycle integration and real-provider UAT. Decision: explicit button, flat bounded list (nested hierarchy display deferred), no startup requests. Risks: provider can retain slot, source containment race, webview lifecycle needs manual verification; no new dependencies. Next P05b after checks.
