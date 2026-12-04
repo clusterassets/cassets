@@ -9,6 +9,7 @@ const shim = { exports: {} };
 vm.runInNewContext(source, {
   module: shim,
   require: name => {
+    if (name === './codesight-icons') return require('../../src/modules/codesight-icons');
     if (name === 'vscode') return { workspace: {}, window: {} };
     if (name === './project-task-view') return require('../../src/modules/project-task-view');
     if (name === './service-readiness') return { declaredServices: () => [], dependencies: () => ({ missing: [], cyclic: false }), checkServices: async () => [] };
