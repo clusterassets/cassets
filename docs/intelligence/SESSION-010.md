@@ -1,0 +1,3 @@
+# Session 010
+G0 unchanged deterministic intelligence; G1 lightweight extension; G2 verify P04b then P05a selected-file UI.
+Log: verified PR47 merge and four successful head checks; inspected explorer/navigation; added architecture-provider.js and architecture-provider.test.js; updated continuation. PASS Git writes and prior checks; UNVERIFIED new tests/CI and real provider UAT. Decisions: global single outstanding slot, 300 symbols, depth 12, 1200 visited, 3s default provider deadline, 1 MiB file/text limit; proposed defaults not benchmarked. Risks: provider may never settle, deadline does not cancel provider, provider allocation outside control, local containment race, no UI integration yet. No dependency changes. Next P05a after checks.

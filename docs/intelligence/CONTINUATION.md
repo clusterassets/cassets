@@ -34,3 +34,6 @@ Owner approved lightweight native-first extension and future paid desktop/server
 
 ## Session 009 — ACTIVE RESUME CHECKPOINT
 Owner agreed commercial direction/expansion and requires ClusterAssets-hosted licensing authority even for self-hosted deployments; expired or tampered license stops paid processing. Only licensing traffic external by default in self-hosted mode. Preserve prior Git/code graph, incremental index and optional AI context requirements. G0/G1 unchanged; G2 remains P04b native provider adapter after PR47 merge/checks. No licensing code or desktop work now. Lease duration, outage policy, exact pricing, stack and tamper controls deferred. Read Session 008 and this checkpoint; continue without repeating design discussions.
+
+## Session 010 — ACTIVE RESUME CHECKPOINT
+PR47 merged at b68c09088eb98886ee63a6ed5de3b9c89cea23c2; all four head workflows PASS. P04b native document symbol adapter and mock tests committed; execution UNVERIFIED. No UI integration yet. One global outstanding provider slot retained until underlying operation settles even after timeout. Next G2 verify P04b PR checks, then P05a selected-file Explorer integration with stale selection/disposal guards. No dependencies, commercial work or release tag.
