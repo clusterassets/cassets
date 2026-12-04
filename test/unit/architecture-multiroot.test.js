@@ -86,6 +86,9 @@ test('two workspace roots scan independently and exclude symlink escape', async 
   const plain=view(first,'a.js','both',1,'fixture');
   assert.ok(plain.indexOf('Dependency map')<plain.indexOf('Search workspace symbols'));
   assert.ok(plain.includes('id="find-file"'));
+  assert.ok(plain.includes('class="metrics"'));
+  assert.ok(plain.includes('class="cs-icon" aria-hidden="true"'));
+  assert.ok(plain.includes('metric warning'));
   assert.ok(plain.includes('id="file-match-count"'));
   assert.match(plain,/<details id="file-symbols"\s*>/);
   assert.match(semanticHtml,/<details id="file-symbols" open>/);
