@@ -61,3 +61,6 @@ PR54 merged at 25155a3f8239962c4fd9fc96932bf07645b8a262; four head checks PASS. 
 
 ## Session 018 — ACTIVE RESUME CHECKPOINT
 User approved colorful iconic UI with Tabler Icons. PR55 remains open; extended P08 in place with 15 upstream MIT SVGs, license/blob provenance, shared icon helper, theme-aware metric tiles, icon-led controls and disclosure headings. Apply same visual language to remaining CodeSight surfaces as they are implemented; preserve labels/accessibility and evidence semantics. CI and actual visual UAT UNVERIFIED. Next G2 verify revised P08 then P09. No new package dependency.
+
+## Session 019 — ACTIVE RESUME CHECKPOINT
+PR55 merged at 4f346d06be676b41f156f632f2fc1da25284e2d1; all four head checks PASS. P09 snapshot-only disconnected indicators: absent incoming local edges, isolated local nodes, unresolved/external flags, 100 displayed candidates, Tabler metrics and existing navigation. Not reachability proof or unused-code detection. New CI/UAT UNVERIFIED. Next G2 verify PR then P10 framework/config insights. No dependencies or commercial work.
