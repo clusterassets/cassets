@@ -17,8 +17,8 @@ jobs:
     name: Validate and package A2 test VSIX
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -60,7 +60,7 @@ jobs:
       - name: Record checksum
         run: sha256sum codesight-a2-rc.vsix > codesight-a2-rc.vsix.sha256
       - name: Upload candidate and checksum
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: codesight-a2-rc-${{ github.sha }}
           path: |
