@@ -1,0 +1,3 @@
+# Session 009
+G0 deterministic intelligence without mandatory AI; G1 lightweight extension; G2 P04b after PR47 merge/checks.
+Owner approved commercial expansion and ClusterAssets external licensing authority for self-hosted installations, stop paid processing on expiry/tampering. PR47 verified open and updated in place. Proposed signed leases, server enforcement, non-destructive stop and minimal payload; exact lease/outage/clock/identity policy pending. Risks: self-host admin can patch software, offline revocation latency, licensing availability. PASS Git writes; UNVERIFIED CI and future licensing implementation. No application or dependency changes. Next P04b unchanged.
