@@ -70,3 +70,6 @@ PR56 merged at 123ed23efc5beaf4123e8cf88dd91cb62af14d50; four head checks PASS. 
 
 ## Session 020 — ACTIVE RESUME CHECKPOINT
 PR56 merged 123ed23efc5beaf4123e8cf88dd91cb62af14d50; four checks PASS. P10 branch feat/codesight-framework-insights contains partial implementation; not accepted, no PR or CI verified. User approved W01–W05 expansion, free/commercial split and context-first single-click UX rather than dashboard consolidation. Next G2 inspect and complete P10 branch, verify tests and create PR; P11–P14 then W01–W05 then P15–P20. No commercial implementation or new dependencies approved. Exact native contribution compatibility and UAT pending.
+
+### Owner clarification — commercial parity
+Commercial Desktop + Server is a functional superset of the free extension, independently usable, with server-side instructions and AI features. Preserve standalone free extension and licensing boundary. No change to current G2 (complete P10); commercial architecture details deferred to D01.
