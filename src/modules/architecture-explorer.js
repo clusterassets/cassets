@@ -173,6 +173,7 @@ ${graph.inventory ? '<p>Inventory: ' + Object.entries(graph.inventory.counts).ma
 <div id="graph-viewport" tabindex="0" aria-label="Dependency graph; use buttons for zoom">
 <svg id="architecture-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${visual.width} ${visual.height}" width="${visual.width}" height="${visual.height}" role="img" aria-label="Architecture dependencies">
 <defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="currentColor"/></marker></defs>${svgEdges}${svgNodes}</svg></div></section>
+${graph.nodes.length === 0 ? '<p role="alert">No source files admitted. Expand Scan coverage and limitations to inspect discovery and rejection counts. Dependency installation is not required for static discovery.</p>' : ''}
 <details id="entry-diagram"><summary>${icon("network")} Declared entry-point diagram</summary>
 <p>Manifest declarations only · not runtime execution flow · coverage unknown.</p>
 <p>Showing ${Math.min(24,graph.configuration?.entries.length || 0)} of ${graph.configuration?.entryCount || 0} declared local targets. ${graph.truncated?'Scan truncated.':''}</p>
