@@ -150,4 +150,41 @@ function projectIntelligence(graph, workspaceKey, fileHashes = {}) {
       scope: 'provided-file-graph', semanticCompleteness: 'unknown', limitations: [...graph.limitations] } };
 }
 
-module.exports = { discover, extractDependencies, normalize, projectIntelligence };
+// Ephemeral semantic overlay: never attribute live editor evidence to a scanned byte hash.
+function projectSemantic(base, snapshot, selectedIndex, response) {
+  const file = base.entities.find(e => e.kind === 'FILE' && e.path === snapshot?.file);
+  if (!file || snapshot.status !== 'available') return base;
+  const { createHash } = require('node:crypto');
+  const id = parts => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+  const entities = [...base.entities], relationships = [...base.relationships], unresolved = [...base.unresolved];
+  const symbols = snapshot.symbols.slice(0,300).map((s,i) => ({
+    id:id([file.id,'symbol',snapshot.documentVersion,i,s.name,s.selectionRange]),kind:'SYMBOL',
+    path:file.path,name:s.name,symbolKind:s.kind,range:s.range,selectionRange:s.selectionRange,
+    documentVersion:snapshot.documentVersion,contentHash:null
+  }));
+  entities.push(...symbols);
+  symbols.forEach((s,i)=>{
+    const parent = snapshot.symbols[i].parent;
+    relationships.push({source:Number.isInteger(parent) && parent >= 0 && parent < i ? symbols[parent].id : file.id,
+      target:s.id,kind:'CONTAINS',provenance:'derived',resolution:'candidate',
+      evidence:{file:file.path,range:s.range,method:'language-provider',documentVersion:snapshot.documentVersion,contentHash:null}});
+  });
+  const selected = symbols[selectedIndex];
+  if (selected && response?.status === 'available' && response.file === snapshot.file &&
+      response.documentVersion === snapshot.documentVersion) {
+    for (const r of response.relationships.slice(0,300)) {
+      const target = base.entities.find(e=>e.kind==='FILE' && e.path===r.file);
+      const evidence = {file:r.callsiteFile, ranges:r.callsites, targetRange:r.targetRange,
+        method:'language-provider',contentHash:null,selectedDocumentVersion:snapshot.documentVersion};
+      const kind = r.kind === 'references' ? 'REFERENCES' : 'CALLS';
+      // File-level endpoint is explicit; do not invent a resolved target symbol.
+      if (!target) { unresolved.push({source:selected.id,kind,direction:r.kind,resolution:'unresolved',provenance:'derived',evidence}); continue; }
+      relationships.push({source:r.kind==='outgoing'?selected.id:target.id,target:r.kind==='outgoing'?target.id:selected.id,
+        kind,provenance:'derived',resolution:'candidate',evidence,endpointGranularity:'file-symbol'});
+    }
+  }
+  return {...base,entities,relationships,unresolved,completeness:{...base.completeness,
+    scope:'file-graph-and-selected-live-symbols',semanticCompleteness:'unknown',
+    truncated:base.completeness.truncated || snapshot.truncated || Boolean(response?.truncated)}};
+}
+module.exports = { discover, extractDependencies, normalize, projectIntelligence, projectSemantic };
