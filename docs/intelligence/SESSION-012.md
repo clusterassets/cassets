@@ -1,0 +1,3 @@
+# Session 012
+G0/G1 unchanged; G2 verify P05b then P05c.
+Log: verified PR49 merge and four head checks; extended existing provider request path and Explorer; added mock incoming/outgoing/reference fixtures and continuation. PASS Git writes and previous CI. UNVERIFIED new CI, real provider compatibility and UI. Decisions: explicit per-symbol buttons, single prepared call item only, candidate local targets and unresolved external targets, 300 results. Limitations: callsite ranges not yet retained, target navigation not implemented, containment checks after provider deadline, provider slot releases before normalization, cross-file edits not fully tracked. Address in P05c before claiming graph completeness. No dependencies or commercial work.
