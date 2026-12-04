@@ -13,6 +13,8 @@ test('two workspace roots scan independently and exclude symlink escape', async 
   await fs.mkdir(a);await fs.mkdir(b);
   await fs.writeFile(path.join(a,'a.js'),'const a = 1;');
   await fs.writeFile(path.join(b,'b.js'),'const b = 2;');
+  await fs.writeFile(path.join(a,'shared.js'), 'const shared = 1;');
+  await fs.writeFile(path.join(b,'shared.js'), 'const shared = 1;');
   const escaped=path.join(a,'escape.js');
   try { await fs.symlink(path.join(b,'b.js'),escaped); } catch (e) { if (!['EPERM','ENOTSUP','EACCES'].includes(e.code)) throw e; }
   const folders=[a,b].map((fsPath,index)=>({name:'root-'+index,uri:{scheme:'file',authority:'',fsPath,path:fsPath,toString(){return 'file://'+fsPath;}}}));
@@ -44,4 +46,15 @@ test('two workspace roots scan independently and exclude symlink escape', async 
   assert.ok(!first.nodes.some(n=>n.id==='escape.js'));
   assert.ok(second.nodes.some(n=>n.id==='b.js'));
   assert.ok(!second.nodes.some(n=>n.id==='a.js'));
+  const shared = result => result.intelligence.entities.find(e => e.path === 'shared.js');
+  assert.equal(first.intelligence.schemaVersion, 1);
+  assert.notEqual(shared(first).id, shared(second).id);
+  assert.equal(shared(first).contentHash, shared(second).contentHash);
+  assert.match(shared(first).contentHash, /^[a-f0-9]{64}$/);
+  assert.equal(shared(first).id, shared(await scanWorkspace(folders[0])).id);
+  assert.equal(first.intelligence.completeness.scannedFiles, first.scannedFiles);
+  assert.equal(first.intelligence.completeness.inventoryCompleteness, 'unknown');
+  assert.ok(!first.intelligence.entities.some(e => e.path === 'escape.js'));
+  vscode.workspace.isTrusted = false;
+  await assert.rejects(scanWorkspace(folders[0]), /Workspace Trust/);
 });

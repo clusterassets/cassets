@@ -1,0 +1,4 @@
+# Session 005
+G0 deterministic software intelligence. G1 canonical contract integration. G2 verify P03b then P04a.
+Log: verified PR44 merge and successful PR head workflows; inspected explorer, navigation, core and multi-root test; integrated projection and extended test; updated continuation.
+Changed: architecture-explorer.js, architecture-multiroot.test.js, continuation and report. PASS: prior PR head CI, Extension CI, CodeQL, Dependency Review; Git writes. UNVERIFIED: new tests and CI, merged baseline workflows still running at observation. No local execution. Decisions: URI-scoped identity, raw byte hashes, null-prototype file maps, explicit unknown inventory completeness, legacy navigation unchanged. Risks: URI aliases may differ; scan limits and provisional references remain; stat/read race bounded only after read; no persistence or secret redaction. Next: verify checks before merge; P04a inventory and exclusions.
