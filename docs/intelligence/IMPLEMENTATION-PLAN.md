@@ -1,0 +1,9 @@
+# Reconciled plan — provisional
+Coding gate CLOSED until remaining P01 audit and P02 acceptance. No new dependencies.
+## Next turn A03 (read-only)
+Complete remaining inventory/source/test/workflow review at pinned baseline; inspect templates, health, sidebar, workspace graph integration, detectors, command and task lifecycle, service readiness, workstation, release acceptance and security docs. Map each P03-P21 to evidence and reuse/extend/missing/unknown. Record exact baseline commands and CI evidence; local execution only if environment available and authorized.
+## First coding increment P03 (proposed after gate)
+Extend existing architecture-core.js contract rather than replace it. Keep legacy discover output compatible; introduce versioned entity/edge/evidence projection in existing architecture core, with workspace-scoped identity and explicit unresolved references. Existing architecture-core.test.js: add deterministic IDs, dangling edge rejection, root isolation, truncation and compatibility fixtures. Verify npm run validate and npm run test:unit; integration where available. Exact schema/storage choice deferred to completed audit.
+## Subsequent increments
+P04: improve inventory and adapter boundary in architecture-explorer.js / architecture-analyzers.js; semantic JS/TS parser selection requires approval. P05: symbol/call resolution with unresolved dynamic evidence. P06: persistence/incremental equivalence; storage decision after measurement. P07: extend existing filename search into entity/text/relationship query. P08: extend existing graph UI and source containment, not parallel explorer. P09-P21 follow ROADMAP.md after audit reconciliation.
+Each turn one bounded vertical slice; record changed files, test output, commit, risks and next G2. Preserve existing commands, no deletion before verified cutover.
