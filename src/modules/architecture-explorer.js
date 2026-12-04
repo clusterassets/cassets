@@ -12,11 +12,14 @@ async function scanWorkspace(folder, options = {}) {
   const maxFiles = Math.min(Math.max(options.maxFiles || 1000, 1), 1000);
   const maxBytes = Math.min(Math.max(options.maxBytes || 256 * 1024, 1024), 1024 * 1024);
   if (!vscode.workspace.isTrusted) throw new Error('CAssets: Architecture scan requires Workspace Trust.');
+  const started = process.hrtime.bigint();
+  let admittedBytes = 0;
   const files = Object.create(null);
   const hashes = Object.create(null);
   const record = async (file, uri) => {
     const bytes = Buffer.from(await vscode.workspace.fs.readFile(uri));
     if (bytes.length > maxBytes) return false;
+    admittedBytes += bytes.length;
     files[file] = bytes.toString('utf8');
     hashes[file] = crypto.createHash('sha256').update(bytes).digest('hex');
     return true;
@@ -69,7 +72,7 @@ async function scanWorkspace(folder, options = {}) {
   const scan = { ...result, scannedFiles: Object.keys(files).length, skippedFiles: skipped,
     inventory, truncated: result.truncated || deferred > 0 || inventory.discoveryTruncated, folder: folder.name, folderUri: folder.uri.toString() };
   const intelligence = projectIntelligence(scan, scan.folderUri, hashes);
-  return { ...scan, intelligence: { ...intelligence, completeness: { ...intelligence.completeness,
+  return { ...scan, performance: { elapsedMs: Number(process.hrtime.bigint()-started)/1e6, admittedBytes }, intelligence: { ...intelligence, completeness: { ...intelligence.completeness,
     scannedFiles: scan.scannedFiles, skippedFiles: scan.skippedFiles, inventoryCounts: counts, inventoryCompleteness: 'unknown' } } };
 }
 
@@ -179,6 +182,7 @@ ${graph.nodes.length === 0 ? '<p role="alert">No source files admitted. Expand S
 <p>Detected file relationships only · unique directed file pairs, including self-links · coverage unknown. ${metrics.scanTruncated?'Scan truncated.':''} Not a quality score or runtime call graph.</p>
 <div class="metrics" aria-label="Engineering metrics">${[['link','Unique directed pairs',metrics.uniquePairs,'edges'],['alert-triangle','Candidate cycle groups',metrics.cycleGroups,'warning'],['file-code','Files in candidate cycles',metrics.cyclicFiles,'external']].map(([glyph,label,count,tone])=>'<div class="metric '+tone+'">'+icon(glyph)+'<strong>'+count+'</strong><span>'+label+'</span></div>').join('')}</div>
 ${[['Fan-in (distinct detected sources)',metrics.topFanIn,'fanIn'],['Fan-out (distinct detected targets)',metrics.topFanOut,'fanOut']].map(([label,rows,key])=>'<h3>'+label+'</h3><p>Up to 20 nonzero results.</p><ul>'+rows.map(r=>'<li><button data-select="'+escapeHtml(r.file)+'">'+escapeHtml(r.file)+'</button> · '+r[key]+'</li>').join('')+'</ul>').join('')}
+<h3>Scan measurement</h3><p>${graph.performance ? Math.round(graph.performance.elapsedMs)+' ms elapsed · '+graph.performance.admittedBytes+' admitted source bytes' : 'Not measured'} · excludes rendering and native provider requests; not peak memory.</p>
 <h3>Candidate circular dependency groups</h3><p>Up to 20 groups and 20 members per group. Static candidates, not proven runtime cycles.</p>
 ${metrics.cycles.map(c=>'<p>'+c.size+' files · '+c.files.map(file=>'<button data-select="'+escapeHtml(file)+'">'+escapeHtml(file)+'</button>').join(' ')+'</p>').join('')||'<p>No candidate cycles detected in admitted graph.</p>'}
 </details>
