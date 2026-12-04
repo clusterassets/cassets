@@ -1,0 +1,3 @@
+# Session 017
+G0/G1 unchanged; G2 verify P08 then P09.
+Log: verified PR54 merge and four successful head checks; reordered existing Explorer, exposed file selection and Find, expanded selector to admitted 1000 files, collapsed optional sections, preserved expansion/focus, moved inline viewport style into nonce stylesheet; added rendering fixtures. PASS Git writes and prior CI; UNVERIFIED new CI and actual webview usability. Decisions: native details disclosure rather than tabs/new framework; full admitted file list instead of 299 subset. Risks: 1000 options may affect render cost, browser option hiding behavior and focus restoration require UAT; existing provider freshness and deadline risks remain. No dependencies or commercial work.

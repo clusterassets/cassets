@@ -83,6 +83,18 @@ test('two workspace roots scan independently and exclude symlink escape', async 
   assert.ok(semanticHtml.includes('CALLS · candidate'));
   assert.ok(semanticHtml.includes('data-target="0"'));
   assert.ok(semanticHtml.includes('data-site="0"'));
+  const plain=view(first,'a.js','both',1,'fixture');
+  assert.ok(plain.indexOf('Dependency map')<plain.indexOf('Search workspace symbols'));
+  assert.ok(plain.includes('id="find-file"'));
+  assert.ok(plain.includes('class="metrics"'));
+  assert.ok(plain.includes('class="cs-icon" aria-hidden="true"'));
+  assert.ok(plain.includes('metric warning'));
+  assert.ok(plain.includes('id="file-match-count"'));
+  assert.match(plain,/<details id="file-symbols"\s*>/);
+  assert.match(semanticHtml,/<details id="file-symbols" open>/);
+  assert.match(semanticHtml,/<details id="symbol-relationships" open>/);
+  const many={...first,nodes:Array.from({length:1000},(_,i)=>({id:'file-'+i+'.js',type:'javascript'})),edges:[],unresolved:[],external:[]};
+  assert.ok(view(many,'file-0.js','both',1,'fixture').includes('value="file-999.js"'));
   vscode.workspace.isTrusted = false;
   await assert.rejects(scanWorkspace(folders[0]), /Workspace Trust/);
 });
