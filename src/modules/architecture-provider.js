@@ -43,6 +43,7 @@ function normalizeSymbols(raw, document) {
 let pending = false;
 async function requestDocumentSymbols(vscode, folder, graph, file, options = {}) {
   const result = (status, extra = {}) => ({ status, symbols: [], completeness: 'unknown', ...extra });
+  if (options.relationship && !['references','incoming','outgoing'].includes(options.relationship)) return result('restricted');
   if (pending) return result('busy');
   const rootPresent = () => vscode.workspace.workspaceFolders?.some(f => f.uri.toString() === folder.uri.toString());
   if (!vscode.workspace.isTrusted || !rootPresent() || graph.folderUri !== folder.uri.toString() ||
@@ -65,15 +66,48 @@ async function requestDocumentSymbols(vscode, folder, graph, file, options = {})
       }));
       subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => { stale = true; }));
       if (!vscode.workspace.isTrusted || !rootPresent()) return result('restricted');
-      const operation = Promise.resolve().then(() => vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider',uri));
+      const operation = Promise.resolve().then(async () => {
+        if (!options.relationship) return vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider',uri);
+        const p = options.symbol?.selectionRange?.start;
+        if (options.documentVersion !== version || !p || !Number.isSafeInteger(p.line) || p.line < 0 ||
+            p.line >= document.lineCount || !Number.isSafeInteger(p.character) || p.character < 0 ||
+            p.character > document.lineAt(p.line).text.length) return { stale: true };
+        const position = new vscode.Position(p.line,p.character);
+        if (options.relationship === 'references') return vscode.commands.executeCommand('vscode.executeReferenceProvider',uri,position);
+        const items = await vscode.commands.executeCommand('vscode.prepareCallHierarchy',uri,position);
+        if (stale || !vscode.workspace.isTrusted || !rootPresent() || document.version !== version) return { stale: true };
+        if (!Array.isArray(items) || !items.length) return undefined;
+        if (items.length !== 1) return { ambiguous: true };
+        return vscode.commands.executeCommand(options.relationship === 'incoming' ?
+          'vscode.provideIncomingCalls' : 'vscode.provideOutgoingCalls',items[0]);
+      });
       providerStarted = true;
       const settled = operation.then(raw => ({ raw }), () => ({ failed: true })).finally(() => { pending = false; });
       const deadline = Number.isSafeInteger(options.deadlineMs) ? Math.max(1,Math.min(5000,options.deadlineMs)) : 3000;
       const response = await Promise.race([settled,new Promise(resolve => { timer = setTimeout(() => resolve({ timeout: true }),deadline); })]);
-      if (response.timeout) return result('timeout');
+      if (response.timeout) { stale = true; return result('timeout'); }
       if (stale || document.version !== version || document.isClosed || !vscode.workspace.isTrusted || !rootPresent()) return result('stale');
       if (response.failed) return result('error');
+      if (response.raw?.stale) return result('stale');
+      if (response.raw?.ambiguous) return result('ambiguous');
       if (!Array.isArray(response.raw)) return result('unavailable');
+      if (options.relationship) {
+        const relationships = [];
+        let rejected = 0;
+        for (const item of response.raw.slice(0,300)) {
+          const target = options.relationship === 'references' ? item : options.relationship === 'incoming' ? item?.from : item?.to;
+          const p = (target?.selectionRange ?? target?.range)?.start;
+          if (!target?.uri || !p || !Number.isSafeInteger(p.line) || p.line < 0 ||
+              !Number.isSafeInteger(p.character) || p.character < 0) { rejected++; continue; }
+          const prefix = folder.uri.path.replace(/\/$/,'') + '/';
+          const file = typeof target.uri.path === 'string' && target.uri.path.startsWith(prefix) ? target.uri.path.slice(prefix.length) : '';
+          const local = safeRelative(file) && knownSource(graph,file) && await containedSource(folder.uri,target.uri);
+          relationships.push({ kind:options.relationship, name:typeof target.name === 'string' ? target.name.slice(0,512) : 'Reference',
+            file:local ? file : null, line:p.line + 1, provenance:'language-provider', resolution:local ? 'candidate' : 'unresolved' });
+        }
+        if (stale || document.version !== version || !rootPresent() || !vscode.workspace.isTrusted) return result('stale');
+        return result(relationships.length ? 'available' : 'empty',{relationships,rejected,truncated:response.raw.length>300, file, documentVersion:version});
+      }
       const normalized = normalizeSymbols(response.raw,document);
       return result(normalized.symbols.length ? 'available' : 'empty', { ...normalized, file, documentVersion: version, language: document.languageId });
     } finally {
