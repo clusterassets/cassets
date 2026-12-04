@@ -89,3 +89,16 @@ test('projection rejects unsafe paths, duplicate nodes and dangling edges', () =
   assert.throws(() => projectIntelligence(graph, 'root', {'a.js': 'bad'}), /hash/);
   assert.throws(() => projectIntelligence({...graph, edges: [{...graph.edges[0], evidence: {...graph.edges[0].evidence, line: 0}}]}, 'root'), /line/);
 });
+
+test('explicit missing aliases remain unresolved while bare packages stay external', () => {
+  const graph = discover({'apps/web/tsconfig.json': JSON.stringify({compilerOptions:{baseUrl:'.',paths:{'@/*':['src/*']}}}), 'apps/web/src/main.ts': "import x from '@/missing';\nimport React from 'react';\nimport y from '@/utils';", 'apps/web/src/utils.ts':''});
+  assert.equal(graph.unresolved[0].reason, 'unresolved-local-alias');
+  assert.deepEqual(graph.external.map(x=>x.specifier), ['react']);
+  assert.equal(graph.edges[0].to,'apps/web/src/utils.ts');
+});
+test('root aliases and bounded target expansion', () => {
+  const graph=discover({'tsconfig.json':JSON.stringify({compilerOptions:{paths:{'@ok':['src/ok'],'@limit':[...Array.from({length:16},(_,i)=>'missing'+i),'src/ok']}}}), 'main.ts':"import x from '@ok';\nimport y from '@limit';", 'src/ok.ts':''});
+  assert.equal(graph.edges.length,1);
+  assert.equal(graph.edges[0].to,'src/ok.ts');
+  assert.equal(graph.unresolved[0].reason,'unresolved-local-alias');
+});
