@@ -82,3 +82,6 @@ PR58 merged at 94e8c3d6b14db344f34e9b2bedb5f2cf8585a0a1; four head checks PASS. 
 
 ## Session 023 — UAT checkpoint
 P12 merged. Owner UAT: missing Activity Bar, zero graph, unclear readiness, divergent scores. P13 paused. First correction: native sidebar actions, monochrome icon, npm local dependency absence guidance, descriptive status, Windows case-insensitive URI prefix with existing realpath containment, empty graph explanation. CI and Windows retest pending. Remaining: verify icon visibility and graph root cause, improve shared readiness snapshot and guided onboarding, branding. No automatic installation or new dependencies.
+
+## Session 023 — ACTIVE RESUME CHECKPOINT
+PR59 and PR64 merged; all four head workflows passed. PR64 merge 77d619d32d4d8a9ab6695352ed4ed2376a53ca2e. Obsolete PRs 3–6 and 40 closed after comparison. P13 adds unique directed coupling counts, iterative SCC candidate groups and observed scan elapsed time/admitted bytes. CI and UAT pending; aggregate memory budget and real baseline remain release gates. Next G2 verify P13 then P14 trust/security indicators. W01–W05 and release gates unchanged.
