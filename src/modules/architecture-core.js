@@ -1,6 +1,31 @@
 'use strict';
 const path = require('node:path').posix;
 const { analyzeFile, analyzerFor } = require('./architecture-analyzers');
+const {frameworkSignals}=require('./intelligence-core');
+function configurationInsights(contents) {
+  const signals=[], entries=[], configs=[];
+  const add=(name,file,method)=>signals.push({name,file,method});
+  for(const [file,text] of contents) {
+    const base=path.basename(file);
+    if(base==='package.json') {
+      let pkg;try{pkg=JSON.parse(text);}catch{continue;}
+      if(!pkg||typeof pkg!=='object'||Array.isArray(pkg))continue;
+      for(const [name,present] of Object.entries(frameworkSignals(pkg,''))) if(present)add(name,file,'manifest-signal');
+      for(const field of ['main','module','types']) {
+        const value=pkg[field];
+        if(typeof value!=='string'||value.length>2048||path.isAbsolute(value)||/[\\:\x00-\x1f]/.test(value))continue;
+        const target=path.normalize(path.join(path.dirname(file),value));
+        if(contents.has(target))entries.push({file,target,field});
+      }
+    } else if(base==='pyproject.toml') {
+      for(const [name,present] of Object.entries(frameworkSignals(null,text)))if(present)add(name,file,'manifest-text-signal');
+    }
+    const flag=base==='tsconfig.json'?'tsconfig':/^vite\.config\.[jt]s$/.test(base)?'vite':/^next\.config\.(js|mjs|ts)$/.test(base)?'next':base==='pytest.ini'?'pytest':null;
+    if(flag)for(const [name,present] of Object.entries(frameworkSignals(null,'',{[flag]:true})))if(present)add(name,file,'configuration-presence');
+    if(analyzeFile(file,'').type==='manifest'||analyzeFile(file,'').type==='configuration'||flag)configs.push(file);
+  }
+  return {signals:signals.slice(0,100),signalCount:signals.length,entries:entries.slice(0,100),entryCount:entries.length,configs:configs.slice(0,100),configCount:configs.length,completeness:'unknown'};
+}
 const RESOLUTIONS = ['', '.ts','.tsx','.js','.jsx','.mts','.cts','.mjs','.cjs',
   '/index.ts','/index.tsx','/index.js','/index.jsx','.py','/__init__.py','.go','.rs','.h','.hpp'];
 function normalize(value) { return String(value).replace(/\\/g, '/').replace(/^\.\//, ''); }
@@ -96,7 +121,7 @@ function discover(files, options = {}) {
     }
     if (truncated) break;
   }
-  return { nodes, edges, unresolved, external, coverage, truncated, limitations: [
+  return { nodes, edges, unresolved, external, coverage, truncated, configuration:configurationInsights(contents), limitations: [
     'Language analyzers are preliminary text-based extractors; comments and strings can cause false positives.',
     'Unresolved references, framework injection, build-time configuration and dynamic runtime edges require deeper analyzers.',
     'Static references do not prove execution, cross-service communication or architecture compliance.'
