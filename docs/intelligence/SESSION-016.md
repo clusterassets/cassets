@@ -1,0 +1,3 @@
+# Session 016
+G0/G1 unchanged; G2 verify P07 then P08.
+Log: verified PR53 merge and four successful head checks; added workspace symbol search through native command, shared provider slot, explicit Explorer query and navigation, mock fixture. PASS Git writes and prior CI; UNVERIFIED new CI and real provider UAT. Decisions: query 128 characters, inspect 300 results, show 100, 3s deadline, only admitted files. Risks: native provider searches whole VS Code workspace before local filtering, provider may never settle, filesystem containment can exceed deadline, result coverage unknown, duplicate matches possible. Existing file search preserved. No dependencies or commercial work.

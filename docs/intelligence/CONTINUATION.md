@@ -52,3 +52,6 @@ PR51 merged at 3dd30332ba40cd7367e95747d31642c6ec2720a1; four head checks PASS. 
 
 ## Session 015 — ACTIVE RESUME CHECKPOINT
 PR52 merged at e5e6335445535fdae124d8087d0ce021e3a57655; four head checks PASS. P06 panel-owned symbol cache, 8 entries, 15s monotonic TTL, document identity/version/language/root, epoch invalidation, no relationship caching. New CI/UAT UNVERIFIED. Next G2 verify PR then P07 native search integration. Preserve release risks from Session014. No dependencies or commercial work.
+
+## Session 016 — ACTIVE RESUME CHECKPOINT
+PR53 merged at 28a724cfda7e6a54879102a328aa3394d6c82e8b; four head checks PASS. P07 native workspace symbol search integrated in Explorer, shared provider slot, admitted-root filtering, bounded results and guarded navigation. New CI/UAT UNVERIFIED. Next G2 verify PR then P08 simplify existing Explorer UX. No dependencies or commercial work.
