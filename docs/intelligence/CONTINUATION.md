@@ -73,3 +73,6 @@ PR56 merged 123ed23efc5beaf4123e8cf88dd91cb62af14d50; four checks PASS. P10 bran
 
 ### Owner clarification — commercial parity
 Commercial Desktop + Server is a functional superset of the free extension, independently usable, with server-side instructions and AI features. Preserve standalone free extension and licensing boundary. No change to current G2 (complete P10); commercial architecture details deferred to D01.
+
+## Session 021 — ACTIVE RESUME CHECKPOINT
+PR57 merged at 4fd03770aadff2c91ce4ef1488627da2c736a25a; all four head checks PASS. Supersedes earlier partial P10 checkpoint. P11 extends existing Project Overview with Tabler evidence tiles, direct readiness/architecture/script actions and collapsed task/debug/service/command details. No new scan or dependency. New CI/UAT UNVERIFIED. Next G2 verify PR then P12 basic diagrams; P13–P14, W01–W05, P15–P20 remain approved. Commercial parity preserved.

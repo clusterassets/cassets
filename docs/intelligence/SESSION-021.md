@@ -1,0 +1,3 @@
+# Session 021
+G0/G1 unchanged. G2 P11 verification then P12.
+Verified PR57 merge 4fd03770aadff2c91ce4ef1488627da2c736a25a and four passing head checks. Extended existing project-understanding view, reused Tabler icons and existing commands, added regression fixtures. PASS repository writes; UNVERIFIED new CI and visual UAT. Decisions: four evidence tiles, unchecked distinct from zero, collapsed workflow details, no new dashboard or scan. Risks: existing multi-root command routing and refresh concurrency, disclosure state resets on rerender, actual theme contrast unverified. No new dependencies or commercial implementation.

@@ -10,6 +10,7 @@ const moduleShim = { exports: {} };
 vm.runInNewContext(source, {
   module: moduleShim,
   require: name => {
+    if (name === './codesight-icons') return require('../../src/modules/codesight-icons');
     if (name === 'vscode') return { workspace: {}, window: {} };
     if (name === './project-task-view') return require('../../src/modules/project-task-view');
     if (name === './service-readiness') return { declaredServices: () => [], dependencies: () => ({ missing: [], cyclic: false }), checkServices: async () => [] };
@@ -44,4 +45,16 @@ test('handles missing optional metadata and bounds scripts', () => {
   assert.equal(model.scripts.length, 24);
   assert.equal(model.languages[0], 'python');
   assert.equal(model.formatter, 'Not detected');
+});
+
+test('overview exposes direct actions and distinguishes unchecked from zero findings',()=>{
+ const model=viewModel({name:'repo'},{node:true,framework:{react:true}},{summary:{}});
+ const html=render(model,'nonce');
+ assert.match(html,/aria-label="Repository evidence summary"/);
+ assert.match(html,/<strong>Not checked<\/strong><span>Doctor findings/);
+ assert.match(html,/data-action="architecture"/);
+ assert.match(html,/<details class="workflow" id="debug">/);
+ assert.match(html,/aria-hidden="true"/);
+ const checked=render(model,'nonce',{counts:{error:0,warning:0,info:0},diagnostics:[]});
+ assert.match(checked,/<strong>0<\/strong><span>Doctor findings/);
 });

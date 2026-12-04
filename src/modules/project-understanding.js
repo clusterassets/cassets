@@ -1,6 +1,7 @@
 'use strict';
 
 const vscode = require('vscode');
+const { icon } = require('./codesight-icons');
 const doctor = require('./workspace-doctor');
 const verification = require('./doctor-verification');
 const prerequisites = require('./prerequisites');
@@ -12,6 +13,7 @@ const { createDebugTracker, getActiveDebugTracker, startNativeDebugging, availab
 
 const ACTIONS = Object.freeze({
   refresh: null,
+  architecture: 'cassets.architectureExplorer',
   doctor: null,
   copy: null,
   source: null,
@@ -99,8 +101,15 @@ function render(model, nonce, report = null, folders = [], commands = [], taskSt
   const debugRows = debugState.sessions.map(x => '<tr><th scope="row">' + escapeHtml(x.name) + '</th><td>' + escapeHtml(x.type) + '</td><td>' + escapeHtml(x.status) + '</td></tr>').join('');
   const debugOptions = debugConfigs.map(x => '<li>' + escapeHtml(x.name) + ' (' + escapeHtml(x.type) + ' · ' + escapeHtml(x.request) + ')</li>').join('');
   const serviceRows = serviceState.services.map(x => { const probe = serviceState.results.find(p => p.name === x.name); return '<tr><th scope="row">' + escapeHtml(x.name) + '</th><td>' + escapeHtml(x.host + ':' + x.port) + '</td><td>' + escapeHtml(x.dependsOn.join(', ') || '—') + '</td><td>' + escapeHtml(probe?.status || 'Not checked') + '</td></tr>'; }).join('');
+  const counts=report?.counts;
+  const tiles=[
+    ['code','Detected technologies',model.languages.length,'tech'],
+    ['adjustments','Framework signals',model.frameworks.length,'framework'],
+    ['list-details','Discovered commands',commands.length,'commands'],
+    ['alert-triangle','Doctor findings',counts?Number(counts.error||0)+Number(counts.warning||0):'Not checked','warning']
+  ].map(([glyph,label,value,tone])=>'<div class="metric '+tone+'">'+icon(glyph)+'<strong>'+escapeHtml(value)+'</strong><span>'+label+'</span></div>').join('');
   const buttons = [
-    ['health', 'Project health'], ['runWorkspace', 'Run workspace script'], ['run', 'Run recommended'],
+    ['architecture', 'Architecture Explorer'], ['health', 'Project health'], ['runWorkspace', 'Run workspace script'], ['run', 'Run recommended'],
     ['tasks', 'Task history'], ['guide', 'Onboarding'], ['graph', 'Workspace graph'], ['intelligence', 'More intelligence']
   ].map(([id, label]) => '<button type="button" data-action="' + id + '">' + label + '</button>').join('');
   return `<!DOCTYPE html>
@@ -118,21 +127,24 @@ section{border:1px solid var(--vscode-panel-border);border-radius:8px;padding:18
 button{cursor:pointer;background:var(--vscode-button-background);color:var(--vscode-button-foreground);border:0;border-radius:4px;padding:8px 12px;margin:4px}
 button:hover{background:var(--vscode-button-hoverBackground)}button:focus-visible{outline:2px solid var(--vscode-focusBorder)}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--vscode-panel-border);vertical-align:top}
-td{overflow-wrap:anywhere}code{font-family:var(--vscode-editor-font-family)}.actions{display:flex;flex-wrap:wrap}
+ .cs-icon{width:18px;height:18px;vertical-align:middle;flex:none}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:16px 0}.metric{border:1px solid var(--vscode-panel-border);border-top:3px solid var(--vscode-textLink-foreground);border-radius:8px;padding:12px;display:grid;gap:6px}.metric strong{font-size:1.35rem}.metric.framework{border-top-color:var(--vscode-charts-purple)}.metric.commands{border-top-color:var(--vscode-charts-green)}.metric.warning{border-top-color:var(--vscode-editorWarning-foreground)}.quick-actions{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}details.workflow{border:1px solid var(--vscode-panel-border);border-radius:8px;padding:14px;margin:12px 0}details.workflow summary{cursor:pointer;font-weight:600}summary:focus-visible{outline:2px solid var(--vscode-focusBorder)}td{overflow-wrap:anywhere}code{font-family:var(--vscode-editor-font-family)}.actions{display:flex;flex-wrap:wrap}
 </style></head><body>
 <header><div><div class="eyebrow muted">CAssets / Project Understanding</div><h1>${escapeHtml(model.name)}</h1><p class="muted">Read-only project overview. Commands remain available in the Command Palette.</p></div><button data-action="refresh">Refresh</button></header>
 <div class="actions">${folders.length > 1 ? '<label for="folder-select">Project: </label><select id="folder-select">' + folders.map((f, i) => '<option value="' + i + '"' + (f.name === model.name ? ' selected' : '') + '>' + escapeHtml(f.name) + '</option>').join('') + '</select>' : ''}</div>
+<div class="metrics" aria-label="Repository evidence summary">${tiles}</div>
+<p class="muted">Detected evidence only; not a build or security certification.</p>
+<div class="quick-actions"><button data-action="doctor">${icon('alert-triangle')} Run readiness checks</button><button data-action="architecture">${icon('network')} Architecture Explorer</button><button data-action="runWorkspace">${icon('code')} Run workspace script</button></div>
 <div class="grid">
 <section><h2>Detected stack</h2>${tags(model.languages)}<h2>Frameworks and tools</h2>${tags(model.frameworks)}</section>
 <section><h2>Runtime requirements</h2><ul>${runtime}</ul><p>Workspace: ${model.monorepo ? 'Monorepo detected' : 'Single workspace or undetermined'}</p></section>
 <section><h2>Code quality</h2><p>Formatter: <strong>${escapeHtml(model.formatter)}</strong></p><p>Linter: <strong>${escapeHtml(model.linter)}</strong></p><p>Tests: ${tags(model.tests)}</p></section>
 </div>
-<section id="tasks"><h2>Native task lifecycle</h2><p class="muted">Session-only, workspace-scoped. Task completion does not verify service health.</p><p>Scheduled: ${taskCounts.scheduled || 0} · Running: ${taskCounts.running || 0} · Completed: ${taskCounts.completed || 0} · Failed: ${taskCounts.failed || 0} · Unknown: ${taskCounts.unknown || 0}</p><table><thead><tr><th>Task</th><th>Status</th><th>Exit</th><th>Started</th></tr></thead><tbody>${taskRows || '<tr><td colspan="4">No CAssets tasks recorded for this workspace session.</td></tr>'}</tbody></table><button data-action="tasks">Show task history</button></section>
-<section id="debug"><h2>Native debugging</h2><p class="muted">Uses existing VS Code launch configurations. Debug sessions are observed only while this Project Overview is open.</p><p>Active sessions: ${debugState.active}</p><p>Available configurations:</p><ul>${debugOptions || '<li>No supported launch configurations detected.</li>'}</ul><button data-action="debug">Start native debugging…</button><table><thead><tr><th>Session</th><th>Debugger</th><th>Status</th></tr></thead><tbody>${debugRows || '<tr><td colspan="3">No observed debug sessions.</td></tr>'}</tbody></table></section>
-<section id="services"><h2>Declared service readiness</h2><p class="muted">Opt-in loopback TCP checks, or HTTP GET health checks when healthPath is declared. TCP reachable does not mean application healthy; HTTP 2xx does not verify downstream dependencies. Define services in package.json under cassets.services; no automatic discovery or startup.</p><p>Missing declared dependencies: ${serviceState.graph.missing.length} · Dependency cycle detected: ${serviceState.graph.cyclic ? 'Yes' : 'No'}</p><table><thead><tr><th>Service</th><th>Local endpoint</th><th>Depends on</th><th>Check result</th></tr></thead><tbody>${serviceRows || '<tr><td colspan="4">No explicitly declared local services.</td></tr>'}</tbody></table><button data-action="services">Check local service health…</button></section>
+<details class="workflow" id="tasks"><summary>${icon('list-details')} Native task lifecycle</summary><p class="muted">Session-only, workspace-scoped. Task completion does not verify service health.</p><p>Scheduled: ${taskCounts.scheduled || 0} · Running: ${taskCounts.running || 0} · Completed: ${taskCounts.completed || 0} · Failed: ${taskCounts.failed || 0} · Unknown: ${taskCounts.unknown || 0}</p><table><thead><tr><th>Task</th><th>Status</th><th>Exit</th><th>Started</th></tr></thead><tbody>${taskRows || '<tr><td colspan="4">No CAssets tasks recorded for this workspace session.</td></tr>'}</tbody></table><button data-action="tasks">Show task history</button></details>
+<details class="workflow" id="debug"><summary>${icon('code')} Native debugging</summary><p class="muted">Uses existing VS Code launch configurations. Debug sessions are observed only while this Project Overview is open.</p><p>Active sessions: ${debugState.active}</p><p>Available configurations:</p><ul>${debugOptions || '<li>No supported launch configurations detected.</li>'}</ul><button data-action="debug">Start native debugging…</button><table><thead><tr><th>Session</th><th>Debugger</th><th>Status</th></tr></thead><tbody>${debugRows || '<tr><td colspan="3">No observed debug sessions.</td></tr>'}</tbody></table></details>
+<details class="workflow" id="services"><summary>${icon('network')} Declared service readiness</summary><p class="muted">Opt-in loopback TCP checks, or HTTP GET health checks when healthPath is declared. TCP reachable does not mean application healthy; HTTP 2xx does not verify downstream dependencies. Define services in package.json under cassets.services; no automatic discovery or startup.</p><p>Missing declared dependencies: ${serviceState.graph.missing.length} · Dependency cycle detected: ${serviceState.graph.cyclic ? 'Yes' : 'No'}</p><table><thead><tr><th>Service</th><th>Local endpoint</th><th>Depends on</th><th>Check result</th></tr></thead><tbody>${serviceRows || '<tr><td colspan="4">No explicitly declared local services.</td></tr>'}</tbody></table><button data-action="services">Check local service health…</button></details>
 ${doctorSection(report)}
-<section><h2>Discovered workspace commands</h2><p class="muted">Root and package commands are shown independently. Discovery never runs commands.</p><table><thead><tr><th>Origin</th><th>Script</th><th>Command</th><th>Classification</th></tr></thead><tbody>${commandRows || '<tr><td colspan="4">No workspace commands discovered</td></tr>'}</tbody></table></section>
-<section><h2>Available repository scripts</h2><table><thead><tr><th>Script</th><th>Command</th></tr></thead><tbody>${rows}</tbody></table><p class="muted">Commands are shown for inspection, not executed automatically.</p></section>
+<details class="workflow"><summary>${icon("list-details")} Discovered workspace commands</summary><p class="muted">Root and package commands are shown independently. Discovery never runs commands.</p><table><thead><tr><th>Origin</th><th>Script</th><th>Command</th><th>Classification</th></tr></thead><tbody>${commandRows || '<tr><td colspan="4">No workspace commands discovered</td></tr>'}</tbody></table></details>
+<details class="workflow"><summary>${icon("code")} Available repository scripts</summary><table><thead><tr><th>Script</th><th>Command</th></tr></thead><tbody>${rows}</tbody></table><p class="muted">Commands are shown for inspection, not executed automatically.</p></details>
 <section style="margin-top:14px"><h2>Developer actions</h2><div class="actions">${buttons}</div><p class="muted">Run Recommended requires confirmation. Workspace setup can change files and is deliberately separate.</p><button data-action="setup">Apply workspace setup…</button></section>
 <script nonce="${nonce}">const vscode=acquireVsCodeApi();document.querySelectorAll('button[data-action]').forEach(button=>button.addEventListener('click',()=>vscode.postMessage({action:button.dataset.action})));document.querySelectorAll('button[data-filter]').forEach(button=>button.addEventListener('click',()=>document.querySelectorAll('.finding').forEach(item=>item.hidden=button.dataset.filter!=='all'&&item.dataset.severity!==button.dataset.filter)));document.querySelectorAll('button[data-verify]').forEach(button=>button.addEventListener('click',()=>vscode.postMessage({action:'verify',id:button.dataset.verify})));document.querySelectorAll('button[data-source]').forEach(button=>button.addEventListener('click',()=>vscode.postMessage({action:'source',id:button.dataset.source})));document.getElementById('folder-select')?.addEventListener('change',event=>vscode.postMessage({action:'folder',index:Number(event.target.value)}));document.querySelectorAll('button[data-copy]').forEach(button=>button.addEventListener('click',()=>vscode.postMessage({action:'copy',id:button.dataset.copy})));</script>
 </body></html>`;
