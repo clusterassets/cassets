@@ -75,6 +75,14 @@ test('two workspace roots scan independently and exclude symlink escape', async 
   assert.ok(html.includes('data-symbol="0"'));
   assert.ok(html.includes('Results bounded.'));
   assert.ok(view(first,'a.js','both',1,'fixture').includes('Not requested'));
+  const span={start:{line:0,character:0},end:{line:0,character:1}};
+  const snapshot={status:'available',file:'a.js',documentVersion:1,symbols:[{name:'a',kind:11,range:span,selectionRange:span,parent:null}]};
+  const relationships={status:'available',file:'a.js',documentVersion:1,selectedIndex:0,relationships:[{kind:'outgoing',name:'shared',file:'shared.js',line:1,targetRange:span,callsiteFile:'a.js',callsites:[span]}]};
+  const semanticHtml=view(first,'a.js','both',1,'fixture','all','all',snapshot,relationships);
+  assert.ok(semanticHtml.includes('Selected symbol map'));
+  assert.ok(semanticHtml.includes('CALLS · candidate'));
+  assert.ok(semanticHtml.includes('data-target="0"'));
+  assert.ok(semanticHtml.includes('data-site="0"'));
   vscode.workspace.isTrusted = false;
   await assert.rejects(scanWorkspace(folders[0]), /Workspace Trust/);
 });
