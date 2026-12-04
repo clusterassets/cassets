@@ -55,6 +55,10 @@ test('architecture explorer tolerates an empty graph without crashing', t => {
     t.after(()=>delete require.cache[modulePath]);
   } finally { Module._load=original; }
   const html=view({nodes:[],edges:[],unresolved:[],external:[],truncated:false},'','both',1,'nonce');
-  assert.match(html,/0 files/);
+  for (const [tone,label] of [['files','Files'],['edges','Local edges'],['warning','Unresolved'],['external','External']]) {
+    const tile=html.split('class="metric '+tone+'"')[1]?.split('</div>')[0];
+    assert.ok(tile, 'Missing metric: '+label);
+    assert.ok(tile.includes('<strong>0</strong><span>'+label+'</span>'), 'Incorrect empty metric: '+label);
+  }
   assert.match(html,/No relationships in selected view/);
 });
