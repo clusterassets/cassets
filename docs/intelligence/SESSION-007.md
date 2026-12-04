@@ -1,0 +1,4 @@
+# Session 007
+G0 deterministic intelligence without AI. G1 semantic adapter decision. G2 explicit dependency and worker approval then P04b1.
+Log: verified PR46 merge and four successful head workflows; inspected package manifest and architecture core; compared compiler, syntax parser, provider and interchange approaches; documented proposed decision and acceptance gates.
+PASS: previous PR head CI, Extension CI, CodeQL, Dependency Review; Git delivery. UNVERIFIED: external docs, exact dependency version/license metadata, package delta, runtime benchmarks. No code, dependency or local execution. Decision proposed: TypeScript compiler first, existing regex fallback, isolated bounded worker. Risks: compiler memory, incomplete module resolution, package size, dynamic dispatch, worker complexity. Blocker: explicit owner approval before dependency addition. Full inventory remains outstanding.

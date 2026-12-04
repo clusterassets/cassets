@@ -25,3 +25,12 @@ PR44 merged at 7122ab6a85628a39a4ec81f15943c545e8b730ca. PR44 head CI, Extension
 
 ## Session 006
 PR45 merged at b6dd7c2bac3d04f890a52690cf88eeab2715fa11; all four PR head workflows succeeded. P04a bounded inventory classification implemented; exclusions policy reported without fabricated counts, full inventory remains unknown. New tests unverified. Next G2: verify P04a then evaluate semantic adapter options P04b; dependency approval required. Full repository enumeration remains future work.
+
+## Session 007
+PR46 merged at 76d035e60830409abb55b91d455ce0d7da6a27e4; four PR-head workflows succeeded. P04b proposal in SEMANTIC-ADAPTER-DECISION.md. G2 explicit approval of TypeScript runtime dependency and bounded worker approach, then P04b1 metadata/package verification. No dependency or code changes. External docs and benchmarks unverified.
+
+## Session 008 — ACTIVE RESUME CHECKPOINT
+Owner approved lightweight native-first extension and future paid desktop/server API platform, including Git graph, code graph, incremental indexes, code view and optional AI-assisted implementation. G0 unchanged: deterministic intelligence without requiring AI. G1 lightweight extension. G2 P04b native provider adapter after PR47 merge; no compiler dependency approval needed. PR46 merged and four head checks PASS. PR47 updated in place; no application changes. Read this latest checkpoint, PRD/ARCHITECTURE/DESIGN/ROADMAP/ACCEPTANCE overrides and SEMANTIC-ADAPTER-DECISION before continuing. Verify PR47 merge and checks, then implement G2 directly; do not repeat prior explanations, restart planning or ask for already-approved decisions. Historical sessions are evidence, not active instructions. Each turn update checkpoint and session log with actual commits/checks/blockers and next bounded increment. Paid platform deferred, requirements preserved. No new dependencies or release tag without approval.
+
+## Session 009 — ACTIVE RESUME CHECKPOINT
+Owner agreed commercial direction/expansion and requires ClusterAssets-hosted licensing authority even for self-hosted deployments; expired or tampered license stops paid processing. Only licensing traffic external by default in self-hosted mode. Preserve prior Git/code graph, incremental index and optional AI context requirements. G0/G1 unchanged; G2 remains P04b native provider adapter after PR47 merge/checks. No licensing code or desktop work now. Lease duration, outage policy, exact pricing, stack and tamper controls deferred. Read Session 008 and this checkpoint; continue without repeating design discussions.
