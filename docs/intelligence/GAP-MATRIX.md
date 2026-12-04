@@ -15,3 +15,7 @@ Pinned baseline 774c5b2d62a1017d2d92224465f98793c4eca9e6. PARTIAL means evidence
 | R11 incremental | PARTIAL | architecture-explorer.js:10-44 bounded scan; persistence/cancellation not established |
 | R12 preservation | PARTIAL | project-understanding.js and extension.js existing integration; regression execution unverified |
 All P03-P21 remain planned; P03-P08 have reuse candidates, P09-P21 require further audit. No missing classification for uninspected modules.
+
+
+## Session 003 refinement
+R05 PARTIAL: service-readiness.js:27-50 declared service cycle detection; source reachability still UNKNOWN. R07 PARTIAL: onboarding.js:50-71 guide model and templates.js repository setup; full reverse-engineered documents not established. R09 remains UNKNOWN: policy and scoped doctor verification are reuse candidates, not architecture conformance proof. R08 existing health score measures readiness, must not be reused as source-quality score. R03 declared service graph reusable, no semantic API/database coverage established. R11 SHA256 helper available; persistent snapshot lifecycle not established. Revised count: 11 PARTIAL, 1 UNKNOWN, 0 full runtime PASS. These are requirement-level partial capabilities, not completion percentages.
