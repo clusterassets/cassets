@@ -36,4 +36,23 @@ function detail(graph, id) {
   const external = graph.external.filter(e => e.from === id);
   return { node, incoming, outgoing, unresolved, external };
 }
-module.exports = { neighborhood, detail };
+// Snapshot-only indicators: absence of a detected incoming edge is not proof of dead code.
+function disconnectedIndicators(graph) {
+  const ids=new Set(graph.nodes.map(n=>n.id));
+  const incoming=new Set(), outgoing=new Set(), uncertain=new Set();
+  for(const e of graph.edges) {
+    if(!ids.has(e.from)||!ids.has(e.to)||e.from===e.to) continue;
+    incoming.add(e.to);outgoing.add(e.from);
+  }
+  for(const e of [...graph.unresolved,...graph.external]) if(ids.has(e.from)) uncertain.add(e.from);
+  const candidates=graph.nodes.filter(n=>!incoming.has(n.id)).map(n=>({
+    file:n.id,type:n.type,
+    classification:outgoing.has(n.id)?'no-detected-incoming':'no-detected-local-connections',
+    unresolvedOrExternal:uncertain.has(n.id)
+  })).sort((a,b)=>a.file<b.file?-1:a.file>b.file?1:0);
+  return {candidates:candidates.slice(0,100),total:candidates.length,
+    isolated:candidates.filter(c=>c.classification==='no-detected-local-connections').length,
+    scanned:ids.size,truncated:candidates.length>100,scanTruncated:Boolean(graph.truncated),
+    completeness:'unknown'};
+}
+module.exports = { neighborhood, detail, disconnectedIndicators };
