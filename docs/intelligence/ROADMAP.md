@@ -31,3 +31,6 @@ P00–P03 accepted; P04a bounded inventory accepted (exhaustive inventory deferr
 
 ## Future commercial expansion — approved direction
 D01 includes local/managed/self-hosted deployment and ClusterAssets licensing authority design; commercial release gated on license enforcement and privacy tests. Git/code incremental intelligence, desktop, document export, optional AI context, team and enterprise remain future phases. Pricing and technical implementation decisions deferred. Current P04b unchanged.
+
+## Approved workflow expansion — W01–W05
+Complete P10–P14 first; then W01 history/Pickaxe and removal review, W02 guided Wolf Fence and supervised isolated Git Bisect, W03 assisted characterization and existing property-test runners, W04 existing profilers and offline estimation, W05 evidence-backed boundary/type checks; then P15–P20 release gates. Split each into bounded increments. Commercial D01+ retains persistent Mikado, managed delta minimization, revision-aware Git/code index, cross-repo governance and deep analysis. No mandatory paid service for free workflows.
