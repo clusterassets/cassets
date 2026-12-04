@@ -79,3 +79,6 @@ PR57 merged at 4fd03770aadff2c91ce4ef1488627da2c736a25a; all four head checks PA
 
 ## Session 022 — ACTIVE RESUME CHECKPOINT
 PR58 merged at 94e8c3d6b14db344f34e9b2bedb5f2cf8585a0a1; four head checks PASS. Owner approved architecture audit additions. P12 reuses existing file and symbol maps and adds a bounded declared-entry relationship diagram with existing source navigation. New CI and visual UAT UNVERIFIED. Next G2 verify P12 then P13 basic metrics and performance baseline. W01–W05 and release gates remain. No new dependencies or commercial implementation.
+
+## Session 023 — UAT checkpoint
+P12 merged. Owner UAT: missing Activity Bar, zero graph, unclear readiness, divergent scores. P13 paused. First correction: native sidebar actions, monochrome icon, npm local dependency absence guidance, descriptive status, Windows case-insensitive URI prefix with existing realpath containment, empty graph explanation. CI and Windows retest pending. Remaining: verify icon visibility and graph root cause, improve shared readiness snapshot and guided onboarding, branding. No automatic installation or new dependencies.
