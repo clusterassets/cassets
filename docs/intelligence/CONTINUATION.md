@@ -22,3 +22,6 @@ PR43 merged at 80c252cd807999d754b727ccbcf4a83775291570; merge treated as accept
 
 ## Session 005
 PR44 merged at 7122ab6a85628a39a4ec81f15943c545e8b730ca. PR44 head CI, Extension CI, CodeQL and Dependency Review succeeded; merge checkpoint workflows in progress. P03b integrates projection in trusted scan with URI identity, byte hashes, completeness metadata and multi-root fixture extensions. New execution UNVERIFIED. Next G2: verify P03b then P04a explicit inventory. No new dependencies.
+
+## Session 006
+PR45 merged at b6dd7c2bac3d04f890a52690cf88eeab2715fa11; all four PR head workflows succeeded. P04a bounded inventory classification implemented; exclusions policy reported without fabricated counts, full inventory remains unknown. New tests unverified. Next G2: verify P04a then evaluate semantic adapter options P04b; dependency approval required. Full repository enumeration remains future work.
