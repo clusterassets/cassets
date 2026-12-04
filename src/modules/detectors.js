@@ -1,6 +1,8 @@
 const vscode = require('vscode');
 const { exists, readJson, readText, find } = require('./utils');
 
+const { frameworkSignals } = require('./intelligence-core');
+
 async function detect(folder) {
   const root = folder.uri;
   const packageUri = vscode.Uri.joinPath(root, 'package.json');
@@ -52,7 +54,6 @@ async function detect(folder) {
     try { pyText = await readText(pyprojectUri); } catch {}
   }
 
-  const deps = { ...(pkg?.dependencies || {}), ...(pkg?.devDependencies || {}) };
   const scripts = pkg?.scripts || {};
 
   let packageManager = 'npm';
@@ -60,18 +61,11 @@ async function detect(folder) {
   else if (yarn) packageManager = 'yarn';
   else if (bun) packageManager = 'bun';
 
-  const framework = {
-    typescript: !!deps.typescript || await exists(vscode.Uri.joinPath(root, 'tsconfig.json')),
-    react: !!deps.react,
-    vite: viteTs || viteJs || !!deps.vite,
-    next: nextJs || nextMjs || nextTs || !!deps.next,
-    eslint: !!deps.eslint || /\beslint\b/.test(scripts.lint || ''),
-    vitest: !!deps.vitest || /\bvitest\b/.test(scripts.test || ''),
-    jest: !!deps.jest || /\bjest\b/.test(scripts.test || ''),
-    fastapi: /fastapi/i.test(pyText),
-    pytest: /pytest/i.test(pyText) || await exists(vscode.Uri.joinPath(root, 'pytest.ini')),
-    ruff: /ruff/i.test(pyText)
-  };
+  const framework = frameworkSignals(pkg,pyText,{
+    tsconfig:await exists(vscode.Uri.joinPath(root,'tsconfig.json')),
+    vite:viteTs||viteJs,next:nextJs||nextMjs||nextTs,
+    pytest:await exists(vscode.Uri.joinPath(root,'pytest.ini'))
+  });
 
   const publishableNpm = !!pkg && pkg.private !== true &&
     typeof pkg.name === 'string' &&
