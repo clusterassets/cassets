@@ -29,7 +29,8 @@ async function scanWorkspace(folder, options = {}) {
   const discoveryLimit = Math.min(maxFiles * 8, 8000);
   let attempted = 0, skipped = 0, deferred = 0;
   const classifyUri = async uri => {
-    const file = uri.path.startsWith(rootPath + '/') ? uri.path.slice(rootPath.length + 1) : null;
+    const samePrefix = process.platform === 'win32' && folder.uri.scheme === 'file' ? uri.path.toLowerCase().startsWith(rootPath.toLowerCase() + '/') : uri.path.startsWith(rootPath + '/');
+    const file = samePrefix ? uri.path.slice(rootPath.length + 1) : null;
     const add = (status, reason) => entries.push({ path: file, status, reason });
     if (!file || !safeRelative(file) || /[:\x00-\x1f\x7f]/.test(file)) {
       entries.push({ path: null, status: 'unsafe', reason: 'invalid-relative-path' }); skipped++; return;
