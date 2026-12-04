@@ -164,4 +164,44 @@ async function requestDocumentSymbols(vscode, folder, graph, file, options = {})
   } catch { return result('error'); }
   finally { if (!providerStarted || !timedOut) pending = false; }
 }
-module.exports = { normalizeSymbols, requestDocumentSymbols, createSymbolCache };
+async function searchWorkspaceSymbols(vscode,folder,graph,query) {
+  const result=(status,extra={})=>({status,matches:[],completeness:'unknown',...extra});
+  const current=()=>vscode.workspace.isTrusted && graph.folderUri===folder.uri.toString() &&
+    vscode.workspace.workspaceFolders?.some(f=>f.uri.toString()===graph.folderUri);
+  if (!current() || typeof query!=='string' || query.length>128 || !query.trim()) return result('restricted');
+  if (pending) return result('busy');
+  pending=true;
+  let timer, timedOut=false, stale=false, operation;
+  const subscriptions=[];
+  try {
+    subscriptions.push(vscode.workspace.onDidChangeTextDocument(()=>{stale=true;}));
+    subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(()=>{stale=true;}));
+    operation=Promise.resolve().then(()=>vscode.commands.executeCommand('vscode.executeWorkspaceSymbolProvider',query.trim()));
+    const settled=operation.then(raw=>({raw}),()=>({failed:true})).finally(()=>{if(timedOut) pending=false;});
+    const expires=require('node:perf_hooks').performance.now()+3000;
+    const response=await Promise.race([settled,new Promise(resolve=>{timer=setTimeout(()=>resolve({timeout:true}),3000);})]);
+    if(response.timeout){timedOut=true;return result('timeout');}
+    if(stale || !current()) return result('stale');
+    if(response.failed) return result('error');
+    if(!Array.isArray(response.raw)) return result('unavailable');
+    const matches=[];
+    const prefix=folder.uri.path.replace(/\/$/,'')+'/';
+    for(const item of response.raw.slice(0,300)){
+      if(stale || !current()) return result('stale');
+      if(require('node:perf_hooks').performance.now()>=expires) return result('timeout');
+      const uri=item?.location?.uri,p=item?.location?.range?.start;
+      const file=typeof uri?.path==='string' && uri.path.startsWith(prefix)?uri.path.slice(prefix.length):'';
+      if(!safeRelative(file) || !knownSource(graph,file) || typeof item.name!=='string' || item.name.length>512 ||
+        !Number.isInteger(item.kind) || item.kind<0 || item.kind>25 ||
+        !Number.isSafeInteger(p?.line) || p.line<0 || !Number.isSafeInteger(p?.character) || p.character<0) continue;
+      if(!await containedSource(folder.uri,uri)) continue;
+      matches.push({file,name:item.name,kind:item.kind,line:p.line,character:p.character});
+      if(matches.length===100) break;
+    }
+    if(stale || !current()) return result('stale');
+    if(require('node:perf_hooks').performance.now()>=expires) return result('timeout');
+    return result(matches.length?'available':'empty',{matches,truncated:response.raw.length>300 || matches.length===100});
+  } catch {return result('error');}
+  finally {clearTimeout(timer);for(const sub of subscriptions) sub.dispose();if(!timedOut) pending=false;}
+}
+module.exports = { normalizeSymbols, requestDocumentSymbols, createSymbolCache, searchWorkspaceSymbols };
