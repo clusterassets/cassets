@@ -1,0 +1,3 @@
+# Session 015
+G0/G1 unchanged; G2 verify P06 then P07.
+Log: verified PR52 merge and four head checks; added panel-owned symbol cache and lifecycle invalidation; added cache fixture. PASS Git writes and prior CI; UNVERIFIED new CI and UAT. Decisions: 8 entries per panel, 15s monotonic TTL, only available nontruncated nonrejected symbols; no cross-file relationship caching. Clear on edits, disk events, root/config changes, document close and disposal. Risks: provider changes without events within TTL, per-panel rather than global memory bound, cache hit rate and watcher overhead unmeasured, filesystem deadline limitations remain. No dependencies or commercial work.
