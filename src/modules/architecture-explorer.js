@@ -1,6 +1,6 @@
 'use strict';
 const vscode = require('vscode');
-const { discover, projectIntelligence } = require('./architecture-core');
+const { discover, projectIntelligence, projectSemantic } = require('./architecture-core');
 const { neighborhood, detail } = require('./architecture-view-core');
 const { layout } = require('./architecture-visual-core');
 const { safeRelative, knownSource, boundedLine, containedSource } = require('./architecture-navigation');
@@ -126,6 +126,7 @@ function view(graph, selected, direction, depth, nonce, type = 'all', kind = 'al
     escapeHtml(n.type) + '</text></g>').join('');
   const issues = [...(item?.unresolved || []).map(x => 'Unresolved: ' + x.specifier + ' (line ' + x.line + ')'),
     ...(item?.external || []).map(x => 'External: ' + x.specifier + ' (line ' + x.line + ')')];
+  const semantic = graph.intelligence && symbolResult ? projectSemantic(graph.intelligence,symbolResult,relationshipResult?.selectedIndex,relationshipResult) : null;
   const symbolRows = (symbolResult?.symbols || []).map((symbol, index) => '<li><button data-symbol="' + index + '">' + escapeHtml(symbol.name) + '</button> · ' + escapeHtml(symbolKind(symbol.kind)) + ' · Line ' + (symbol.selectionRange.start.line + 1) + ' <button data-rel="references" data-index="' + index + '">References</button><button data-rel="incoming" data-index="' + index + '">Callers</button><button data-rel="outgoing" data-index="' + index + '">Callees</button></li>').join('');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
@@ -146,7 +147,7 @@ ${graph.inventory ? '<p>Inventory: ' + Object.entries(graph.inventory.counts).ma
 <button id="mermaid">Export Mermaid</button></details>
 <section><h2>${escapeHtml(selected)}</h2><p>Type: ${escapeHtml(item?.node.type || 'unknown')} · Analyzer: ${escapeHtml(item?.node.analyzer || 'none')}</p><p>Incoming: ${item?.incoming.length || 0} · Outgoing: ${item?.outgoing.length || 0} · View: ${slice.nodes.length} nodes, ${slice.edges.length} edges ${slice.truncated ? '(bounded)' : ''}</p></section>
 <section><h2>File symbols</h2><button id="symbols" ${selected && symbolResult?.status !== "loading" ? "" : "disabled"}>Inspect symbols</button><p>${escapeHtml(symbolResult?.status || "Not requested")} · Provider coverage unknown</p>${symbolResult?.truncated ? "<p>Results bounded.</p>" : ""}<ul>${symbolRows}</ul></section>
-<section><h2>Symbol relationships</h2><p>${escapeHtml(relationshipResult?.status || 'Not requested')} · ${escapeHtml(relationshipResult?.kind || '')} · ${escapeHtml(relationshipResult?.name || '')} · Provider coverage unknown</p>${relationshipResult?.truncated ? '<p>Results bounded.</p>' : ''}<ul>${(relationshipResult?.relationships || []).map(r => '<li>' + escapeHtml(r.name) + ' · ' + escapeHtml(r.file || 'Outside admitted graph / unresolved') + ' · Line ' + r.line + '</li>').join('')}</ul></section>
+<section><h2>Symbol relationships</h2>${semantic ? '<p>Canonical live overlay: ' + semantic.entities.filter(e=>e.kind==='SYMBOL').length + ' symbols · ' + (semantic.relationships.length-graph.intelligence.relationships.length) + ' additional candidate edges</p>' : ''}<p>${escapeHtml(relationshipResult?.status || 'Not requested')} · ${escapeHtml(relationshipResult?.kind || '')} · ${escapeHtml(relationshipResult?.name || '')} · Provider coverage unknown</p>${relationshipResult?.truncated ? '<p>Results bounded.</p>' : ''}<ul>${(relationshipResult?.relationships || []).map(r => '<li>' + escapeHtml(r.name) + ' · ' + escapeHtml(r.file || 'Outside admitted graph / unresolved') + ' · Line ' + r.line + '</li>').join('')}</ul></section>
 <section><h2>Dependency map</h2><small>Bounded to 90 nodes / 180 edges. Select nodes to explore. Zoom and pan are local to the graph. ${visual.truncated ? 'View truncated.' : ''}</small>
 <div class="actions"><button id="zoom-in">Zoom +</button><button id="zoom-out">Zoom −</button><button id="zoom-reset">Reset view</button></div>
 <div id="graph-viewport" tabindex="0" aria-label="Dependency graph; use buttons for zoom" style="overflow:auto;max-height:560px;border:1px solid var(--vscode-panel-border)">
@@ -172,7 +173,7 @@ async function showArchitectureExplorer(folder, options = {}) {
   const render = () => { if (!disposed) panel.webview.html = view(result, selected, direction, depth, nonce, type, kind, symbolResult, relationshipResult); };
   const invalidate = () => { generation++; symbolResult = null; relationshipResult = null; };
   const changes = vscode.workspace.onDidChangeTextDocument(e => {
-    if (selected && e.document.uri.toString() === vscode.Uri.joinPath(folder.uri, selected).toString()) { invalidate(); render(); }
+    if (relationshipResult || (selected && e.document.uri.toString() === vscode.Uri.joinPath(folder.uri, selected).toString())) { invalidate(); render(); }
   });
   const roots = vscode.workspace.onDidChangeWorkspaceFolders(() => { invalidate(); render(); });
   panel.onDidDispose(() => { disposed = true; invalidate(); changes.dispose(); roots.dispose(); });
@@ -209,7 +210,7 @@ async function showArchitectureExplorer(folder, options = {}) {
         relationship:message.kind,symbol,documentVersion:snapshot.documentVersion
       });
       if (disposed || ticket !== generation || selected !== file) return;
-      relationshipResult = {...response,kind:message.kind,name:symbol.name}; render();
+      relationshipResult = {...response,kind:message.kind,name:symbol.name,selectedIndex:message.index}; render();
     } else if (message.action === 'symbol-open') {
       if (!vscode.workspace.isTrusted || !knownSource(result, selected) || !Number.isInteger(message.index)) return;
       const snapshot = symbolResult, symbol = snapshot?.symbols?.[message.index];
