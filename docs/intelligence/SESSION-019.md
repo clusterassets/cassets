@@ -1,0 +1,3 @@
+# Session 019
+G0/G1 unchanged; G2 verify P09 then P10.
+Log: verified PR55 merge and four head checks; added pure graph projection, visual metrics and existing navigation, unit fixtures. PASS Git writes and prior CI; UNVERIFIED new CI/UAT. Decisions: ignore self edges, show 100 sorted candidates, include entry points/config/tests without asserting unused status; no root reachability analysis because authoritative roots unavailable. Risks: incomplete graph, dynamic discovery, disconnected cycles not identified by incoming-edge heuristic, snapshot staleness. No new dependencies or commercial work.
