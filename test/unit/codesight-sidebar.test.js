@@ -24,7 +24,13 @@ test('CodeSight sidebar actions invoke registered commands without executing on 
     t.after(() => { delete require.cache[modulePath]; });
   }
   const items = new Provider().getChildren();
-  assert.equal(items.length, 5);
-  assert.equal(items[0].command.command, 'cassets.architectureExplorer');
+  assert.deepEqual(items.map(item => item.command.command), [
+    'cassets.projectUnderstanding', 'cassets.checkPrerequisites', 'cassets.showOnboarding',
+    'cassets.architectureExplorer', 'cassets.runWorkspaceDoctor', 'cassets.showWorkspaceGraph',
+    'cassets.howToRun', 'cassets.runWorkspaceScript', 'cassets.showTaskHistory', 'cassets.rescanWorkspace'
+  ]);
+  const manifest = require('../../package.json');
+  const registered = new Set(manifest.contributes.commands.map(item => item.command));
+  assert.ok(items.every(item => registered.has(item.command.command)));
   assert.ok(items.every(item => item.iconPath && item.command && item.collapsibleState === 0));
 });
