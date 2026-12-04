@@ -37,3 +37,6 @@ Complete P10–P14 first; then W01 history/Pickaxe and removal review, W02 guide
 
 ## Commercial parity gate
 D01 must inventory every released free extension capability and map equivalent Desktop + Server workflows, including workstation bootstrap, readiness, debugging, testing, Git investigation, graph/navigation, metrics, security and utilities. D02+ add server-driven instructions, persistent Git/code intelligence, AI-assisted planning/implementation/verification and advanced governance. Commercial release requires functional parity plus advanced acceptance; do not start commercial coding during G1.
+
+## Approved architecture audit reconciliation
+D02–D07 retain revision-aware blast radius, persistent ADR and Implementation Briefs, deterministic CI governance and commercial CLI/MCP adapters over shared contracts. No new standalone paid plugins or extension AST engine. P12 remains basic diagrams; performance baseline and aggregate scan budget review belong to P13/release gates. No new dependencies or commercial coding approved.

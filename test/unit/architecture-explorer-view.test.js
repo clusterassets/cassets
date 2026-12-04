@@ -25,8 +25,14 @@ test('architecture explorer renders safe, keyboard-accessible graph controls and
   ];
   const edges = [{from:'src/a.ts',to:'src/b.ts',kind:'import',
     evidence:{file:'src/a.ts',line:3}}];
-  const graph = {nodes,edges,unresolved:[],external:[],truncated:false};
+  const graph = {nodes,edges,unresolved:[],external:[],truncated:false, configuration:{entries:[{file:'src/a.ts',target:'src/<unsafe>.ts',field:'main'}],entryCount:1,signals:[],signalCount:0,configs:[],configCount:0}};
   const html = view(graph,'src/a.ts','outgoing',2,'testnonce');
+  assert.match(html,/id="entry-diagram"/);
+  const diagram=html.split('<details id="entry-diagram">')[1].split('</details>')[0];
+  assert.match(diagram,/Showing 1 of 1 declared local targets/);
+  assert.match(diagram,/not runtime execution flow/);
+  assert.ok(diagram.includes('data-select="src/&lt;unsafe&gt;.ts"'));
+  assert.ok(diagram.includes('data-open="src/&lt;unsafe&gt;.ts"'));
   assert.match(html,/Content-Security-Policy/);
   assert.match(html,/script-src 'nonce-testnonce'/);
   assert.match(html,/id="graph-viewport"/);
@@ -61,4 +67,5 @@ test('architecture explorer tolerates an empty graph without crashing', t => {
     assert.ok(tile.includes('<strong>0</strong><span>'+label+'</span>'), 'Incorrect empty metric: '+label);
   }
   assert.match(html,/No relationships in selected view/);
+  assert.match(html,/No declared local entry targets in admitted snapshot/);
 });
