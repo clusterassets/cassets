@@ -1,0 +1,4 @@
+# Session 004
+G0 deterministic intelligence without AI. G1 canonical graph contract. G2 verify P03a then integrate P03b.
+Log: verified merge checkpoint; read core and tests; created feature branch; added pure projectIntelligence export; added three regression tests; updated continuation.
+Changed: src/modules/architecture-core.js, test/unit/architecture-core.test.js, continuation and this report. PASS: Git writes. UNVERIFIED: validation, unit/integration tests and CI. No local execution. Decisions: SHA256 workspace/path identity, candidate reference edges, optional hashes, legacy graph unchanged. Risks: caller must supply stable workspace key; no semantic completeness, persistence or UI integration; specifier redaction remains future work. No new dependencies. Next: verify checks before merge and integrate projection in existing explorer.
