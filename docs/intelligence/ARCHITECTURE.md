@@ -1,0 +1,13 @@
+# Target architecture (not an as-built claim)
+Discovery -> language/framework adapters -> canonical intelligence snapshot -> graph/search/metrics/document projections -> VS Code, export and later CLI.
+Reuse existing engine and UI before introducing abstractions. Audit before selecting storage or parser. JS/TS semantic depth first; other languages report capability levels. Tree-sitter syntax alone cannot resolve calls; evaluate compiler APIs and existing adapters. No LLM.
+## Canonical contract
+Entity: stable workspace-scoped ID, kind, qualified name, parent, relative URI, source span, language, attributes, snapshot. Edge: source ID, target ID or unresolved descriptor, kind, evidence, resolution status, adapter version. Evidence: relative URI, content hash, span, method, snapshot; never expose secret values. Finding: rule ID/version, severity, entity, evidence, status, remediation. Metric: definition/version, value/unit, scope, denominator, coverage, status. Snapshot: schema version, roots, configuration hash, file hashes, analyzer versions, completeness and revision.
+Kinds include repository/application/module/file/class/function/route/table/event/test/config/dependency/document/finding. Edges include contains/imports/exports/calls/references/extends/implements/reads/writes/publishes/subscribes/exposes/protects/tests/documents/violates.
+Resolution: resolved, candidate, unresolved; provenance: declared, derived, observed. Stable IDs survive unchanged content; rename handling explicit. One authoritative graph; search and diagrams are rebuildable projections.
+## Index lifecycle
+Discover -> parse -> resolve -> validate -> publish snapshot atomically. Invalidate changed files and dependent semantic units; deletions remove stale entities/edges; cancellation leaves prior complete snapshot readable. Full and incremental results must agree. Bound workers, traversal depth, result counts, file size and memory; expose truncation. Multi-root isolation and symlink containment.
+## Security
+Treat workspace as untrusted input; no executing project scripts by default. Explicit consent for runtime tests. No network in storage transactions. Escape HTML/Markdown and validate source navigation; prevent traversal, injection and secret leakage. No remote telemetry/source upload by default. Dependency and licence review before adoption.
+## Storage/search decision pending audit
+Reuse current storage if sufficient; evaluate embedded SQLite FTS5 or equivalent, no mandatory Elasticsearch. Separate organization-scale deployment decision. Exact symbol and graph lookup alongside lexical search; no embeddings. No migration until verified cutover.
