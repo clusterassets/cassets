@@ -102,4 +102,52 @@ function discover(files, options = {}) {
     'Static references do not prove execution, cross-service communication or architecture compliance.'
   ] };
 }
-module.exports = { discover, extractDependencies, normalize };
+
+/** Rebuildable v1 projection; legacy discover() remains authoritative. */
+function projectIntelligence(graph, workspaceKey, fileHashes = {}) {
+  if (typeof workspaceKey !== 'string' || !workspaceKey.trim()) throw new TypeError('workspace key required');
+  const { createHash } = require('node:crypto');
+  const idFor = file => createHash('sha256').update(JSON.stringify([workspaceKey, file])).digest('hex');
+  const safePath = file => {
+    if (typeof file !== 'string' || !file || /[\\:\x00-\x1f\x7f]/.test(file) ||
+        file.split('/').some(part => !part || part === '.' || part === '..')) throw new TypeError('unsafe relative path');
+    return file;
+  };
+  const ids = new Map();
+  const entities = graph.nodes.map(node => {
+    const file = safePath(node.id);
+    if (ids.has(file)) throw new TypeError('duplicate file');
+    const id = idFor(file);
+    ids.set(file, id);
+    const hash = Object.hasOwn(fileHashes, file) ? fileHashes[file] : null;
+    if (hash !== null && (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash))) throw new TypeError('invalid content hash');
+    return { id, kind: 'FILE', path: file, language: node.type, analyzer: node.analyzer, contentHash: hash };
+  });
+  const known = file => {
+    if (!ids.has(file)) throw new TypeError('unknown file endpoint');
+    return ids.get(file);
+  };
+  const evidence = (file, line, specifier, analyzer) => {
+    if (!Number.isSafeInteger(line) || line < 1) throw new TypeError('invalid evidence line');
+    return { file: safePath(file), line, specifier, analyzer, method: 'text-reference', contentHash: entitiesByPath.get(file).contentHash };
+  };
+  const entitiesByPath = new Map(entities.map(entity => [entity.path, entity]));
+  const relationships = graph.edges.map(edge => {
+    const source = known(edge.from), target = known(edge.to);
+    if (edge.evidence?.file !== edge.from) throw new TypeError('invalid evidence source');
+    return { source, target, kind: edge.kind, provenance: 'derived', resolution: 'candidate',
+      evidence: evidence(edge.from, edge.evidence.line, edge.evidence.specifier, edge.evidence.analyzer) };
+  });
+  const descriptor = (ref, classification) => ({
+    source: known(ref.from), kind: ref.kind ?? null, classification,
+    resolution: 'unresolved', reason: ref.reason ?? null, provenance: 'derived',
+    evidence: evidence(ref.from, ref.line, ref.specifier, ref.analyzer)
+  });
+  return { schemaVersion: 1, entities, relationships,
+    unresolved: graph.unresolved.map(ref => descriptor(ref, 'local')),
+    external: graph.external.map(ref => descriptor(ref, 'external')),
+    completeness: { truncated: graph.truncated, coverage: { ...graph.coverage },
+      scope: 'provided-file-graph', semanticCompleteness: 'unknown', limitations: [...graph.limitations] } };
+}
+
+module.exports = { discover, extractDependencies, normalize, projectIntelligence };

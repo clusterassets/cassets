@@ -53,3 +53,39 @@ test('does not resolve aliases outside scanned workspace', () => {
   });
   assert.equal(graph.edges.length, 0);
 });
+
+
+const { projectIntelligence } = require('../../src/modules/architecture-core');
+test('intelligence projection preserves evidence and isolates workspace identity', () => {
+  const graph = discover({'a.js': "require('./b');\nrequire('pkg');\nrequire('./missing');", 'b.js': ''});
+  const before = JSON.stringify(graph);
+  const p = projectIntelligence(graph, 'root-a', {'a.js': 'a'.repeat(64)});
+  assert.deepEqual(p, projectIntelligence(graph, 'root-a', {'a.js': 'a'.repeat(64)}));
+  assert.notEqual(p.entities[0].id, projectIntelligence(graph, 'root-b').entities[0].id);
+  assert.equal(p.schemaVersion, 1);
+  assert.equal(p.relationships[0].source, p.entities[0].id);
+  assert.equal(p.relationships[0].target, p.entities[1].id);
+  assert.equal(p.relationships[0].resolution, 'candidate');
+  assert.equal(p.relationships[0].evidence.line, 1);
+  assert.equal(p.relationships[0].evidence.contentHash, 'a'.repeat(64));
+  assert.equal(p.external[0].evidence.specifier, 'pkg');
+  assert.equal(p.unresolved[0].evidence.specifier, './missing');
+  assert.equal(JSON.stringify(graph), before);
+});
+test('projection preserves truncation without claiming semantic completeness', () => {
+  const graph = discover({'a.js': "require('./b');\nrequire('./b');", 'b.js': ''}, {maxEdges: 1});
+  const p = projectIntelligence(graph, 'root');
+  assert.equal(p.completeness.truncated, true);
+  assert.equal(p.completeness.semanticCompleteness, 'unknown');
+});
+test('projection rejects unsafe paths, duplicate nodes and dangling edges', () => {
+  const graph = discover({'a.js': "require('./b');", 'b.js': ''});
+  for (const id of ['../a.js', '/a.js', 'C:/a.js', 'a/../b.js', 'a//b.js', 'a\\b.js']) {
+    assert.throws(() => projectIntelligence({...graph, nodes: [{id}]}, 'root'), /unsafe/);
+  }
+  assert.throws(() => projectIntelligence({...graph, nodes: [...graph.nodes, graph.nodes[0]]}, 'root'), /duplicate/);
+  assert.throws(() => projectIntelligence({...graph, edges: [{...graph.edges[0], to: 'missing.js'}]}, 'root'), /unknown/);
+  assert.throws(() => projectIntelligence(graph, ''), /workspace key/);
+  assert.throws(() => projectIntelligence(graph, 'root', {'a.js': 'bad'}), /hash/);
+  assert.throws(() => projectIntelligence({...graph, edges: [{...graph.edges[0], evidence: {...graph.edges[0].evidence, line: 0}}]}, 'root'), /line/);
+});
