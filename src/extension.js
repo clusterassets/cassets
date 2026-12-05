@@ -320,9 +320,17 @@ function formatRuntime(runtime) {
 }
 
 async function showIntelligence() {
+  try {
+    await showIntelligenceSummary();
+  } catch {
+    vscode.window.showErrorMessage('CodeSight: Project Intelligence inspection failed. Try Project Overview or re-scan the workspace.');
+  }
+}
+
+async function showIntelligenceSummary() {
   const folder = vscode.workspace.workspaceFolders?.[0];
-  if (!folder) return;
-  const { stack, intelligence } = await inspectFolder(folder);
+  if (!folder) { vscode.window.showInformationMessage('CodeSight: open a workspace first.'); return; }
+  const { stack, intelligence } = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'CodeSight: inspecting project' }, () => inspectFolder(folder));
 
   const lines = [
     `Repository: ${folder.name}`,
