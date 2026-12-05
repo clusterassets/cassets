@@ -382,14 +382,14 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "cassets.codesight",
+          "id": "cassets-codesight",
           "title": "CodeSight",
           "icon": "images/codesight-activity.svg"
         }
       ]
     },
     "views": {
-      "cassets.codesight": [
+      "cassets-codesight": [
         {
           "id": "cassets.codesight.actions",
           "name": "Explore Workspace"
