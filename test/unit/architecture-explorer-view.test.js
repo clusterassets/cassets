@@ -34,6 +34,10 @@ test('architecture explorer renders safe, keyboard-accessible graph controls and
   assert.ok(diagram.includes('data-select="src/&lt;unsafe&gt;.ts"'));
   assert.ok(diagram.includes('data-open="src/&lt;unsafe&gt;.ts"'));
   assert.match(html,/Content-Security-Policy/);
+  const script = html.match(/<script nonce="testnonce">([\s\S]*?)<\/script>/)[1];
+  assert.doesNotThrow(() => new (require('node:vm').Script)(script));
+  assert.ok(script.includes("typeof saved.expanded?.[d.id]==='boolean'"));
+  assert.ok(script.includes("[data-node],[data-edge]"));
   assert.match(html,/script-src 'nonce-testnonce'/);
   assert.match(html,/id="graph-viewport"/);
   assert.match(html,/id="zoom-in"/);
