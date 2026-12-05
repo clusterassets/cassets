@@ -55,4 +55,44 @@ function disconnectedIndicators(graph) {
     scanned:ids.size,truncated:candidates.length>100,scanTruncated:Boolean(graph.truncated),
     completeness:'unknown'};
 }
-module.exports = { neighborhood, detail, disconnectedIndicators };
+// Unique directed file pairs; iterative SCC traversal avoids recursion depth limits.
+function engineeringMetrics(graph) {
+  const ids = [...new Set(graph.nodes.map(n=>n.id))].sort();
+  const out = new Map(ids.map(id=>[id,new Set()]));
+  const incoming = new Map(ids.map(id=>[id,new Set()]));
+  for (const e of graph.edges) {
+    if (!out.has(e.from) || !out.has(e.to)) continue;
+    out.get(e.from).add(e.to); incoming.get(e.to).add(e.from);
+  }
+  const visited=new Set(), order=[];
+  for (const id of ids) {
+    if (visited.has(id)) continue;
+    visited.add(id);
+    const stack=[[id,out.get(id).values()]];
+    while(stack.length) {
+      const [node,iterator]=stack[stack.length-1];
+      const next=iterator.next();
+      if(next.done){order.push(node);stack.pop();continue;}
+      if(!visited.has(next.value)){visited.add(next.value);stack.push([next.value,out.get(next.value).values()]);}
+    }
+  }
+  visited.clear();
+  const cycles=[];
+  for(let i=order.length-1;i>=0;i--){
+    const id=order[i];if(visited.has(id))continue;
+    const stack=[id], members=[];visited.add(id);
+    while(stack.length){
+      const node=stack.pop();members.push(node);
+      for(const peer of incoming.get(node))if(!visited.has(peer)){visited.add(peer);stack.push(peer);}
+    }
+    if(members.length>1||out.get(id).has(id))cycles.push(members.sort());
+  }
+  cycles.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+  const rows=ids.map(file=>({file,fanIn:incoming.get(file).size,fanOut:out.get(file).size}));
+  const rank=key=>[...rows].sort((a,b)=>b[key]-a[key]||(a.file<b.file?-1:a.file>b.file?1:0)).filter(r=>r[key]>0).slice(0,20);
+  return {files:ids.length,uniquePairs:rows.reduce((n,r)=>n+r.fanOut,0),
+    cycleGroups:cycles.length,cyclicFiles:cycles.reduce((n,c)=>n+c.length,0),
+    cycles:cycles.slice(0,20).map(c=>({size:c.length,files:c.slice(0,20)})),
+    topFanIn:rank('fanIn'),topFanOut:rank('fanOut'),scanTruncated:Boolean(graph.truncated),completeness:'unknown'};
+}
+module.exports = { neighborhood, detail, disconnectedIndicators, engineeringMetrics };
