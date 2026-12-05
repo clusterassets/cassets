@@ -157,6 +157,7 @@ async function openProjectUnderstanding(inspectFolder, inspectDoctor, inspectGra
   if (!folder) { vscode.window.showInformationMessage('CAssets: open a workspace to understand its project.'); return; }
   const panel = vscode.window.createWebviewPanel('cassets.projectUnderstanding', 'CAssets · ' + folder.name,
     vscode.ViewColumn.One, { enableScripts: true, retainContextWhenHidden: false });
+  panel.webview.html = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'"></head><body><p>Inspecting workspace…</p></body></html>';
   const nonce = require('crypto').randomBytes(16).toString('hex');
   const debugContext = { subscriptions: [] };
   const debugTracker = createDebugTracker(debugContext);
@@ -189,7 +190,10 @@ async function openProjectUnderstanding(inspectFolder, inspectDoctor, inspectGra
       debugConfigs = availableConfigurations(vscode.workspace.getConfiguration('launch', folder.uri).get('configurations', []));
       renderCurrent();
     } catch (error) {
-      vscode.window.showErrorMessage('CAssets: project inspection failed: ' + error.message);
+      if (!disposed) {
+        panel.webview.html = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'"></head><body><p>Project inspection failed. Close this panel and reopen Project Overview to retry.</p></body></html>';
+        vscode.window.showErrorMessage('CodeSight: project inspection failed. Reopen Project Overview to retry.');
+      }
     }
   };
   panel.webview.onDidReceiveMessage(async message => {
