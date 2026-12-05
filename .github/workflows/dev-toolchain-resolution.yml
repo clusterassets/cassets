@@ -1,0 +1,33 @@
+name: Dev toolchain resolution
+on:
+  push:
+    branches: [fix/dev-toolchain-security]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Resolve latest stable existing tools
+        run: |
+          npm install --save-dev --save-exact --ignore-scripts @vscode/test-cli@latest @vscode/test-electron@latest @vscode/vsce@latest
+          npm ls glob minimatch serialize-javascript --all
+      - name: Audit resolved tree
+        run: npm audit --audit-level=low
+      - name: Save candidate manifests
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: candidate-dev-toolchain
+          path: |
+            package.json
+            package-lock.json
+      - name: Verify clean install and unit tests
+        run: |
+          npm ci
+          npm run ci
