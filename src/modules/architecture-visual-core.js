@@ -3,6 +3,18 @@ const { neighborhood } = require('./architecture-view-core');
 
 // Stable bounded breadth-first layers; edges retain original source evidence.
 function layout(graph, selected, direction = 'both', depth = 1, type = 'all', kind = 'all') {
+  if (selected === '') {
+    const eligible = new Set(graph.nodes.filter(n => type === 'all' || n.type === type).map(n => n.id));
+    const candidates = graph.edges.filter(e => eligible.has(e.from) && eligible.has(e.to) && e.from !== e.to && (kind === 'all' || e.kind === kind));
+    const ids = new Set(), edges = [];
+    for (const e of candidates) {
+      const extra = Number(!ids.has(e.from)) + Number(!ids.has(e.to));
+      if (ids.size + extra > 90 || edges.length >= 180) continue;
+      ids.add(e.from); ids.add(e.to); edges.push(e);
+    }
+    const nodes = graph.nodes.filter(n => ids.has(n.id)).map((n,i) => ({...n,x:20+(i%4)*240,y:20+Math.floor(i/4)*90,width:190,height:60}));
+    return {nodes,edges,truncated:edges.length<candidates.length,width:980,height:Math.max(170,Math.ceil(nodes.length/4)*90+30)};
+  }
   const projected = neighborhood(graph, selected, direction, depth, 90);
   const visible = projected.nodes.filter(n => n.id === selected || type === 'all' || n.type === type);
   const ids = new Set(visible.map(n => n.id));
