@@ -64,4 +64,26 @@ function layout(graph, selected, direction = 'both', depth = 1, type = 'all', ki
     width: Math.max(260, (Math.max(0, ...counts.keys()) + 1) * 240 + 20),
     height: Math.max(170, Math.max(0, ...counts.values()) * 90 + 30) };
 }
-module.exports = { layout };
+// Project-level directory projection. Counts represent detected file edges, not runtime calls.
+function projectArchitecture(graph) {
+  const groups = new Map(), membership = new Map(), links = new Map();
+  for (const n of graph.nodes) {
+    const parts = n.id.split('/');
+    const id = parts.length > 2 ? parts.slice(0,2).join('/') : parts.length > 1 ? parts[0] : '(root)';
+    membership.set(n.id,id);
+    if (!groups.has(id)) groups.set(id,{id,type:'directory',files:0,internal:0});
+    groups.get(id).files++;
+  }
+  for (const e of graph.edges) {
+    const from=membership.get(e.from),to=membership.get(e.to);
+    if (!from || !to) continue;
+    if (from===to) {groups.get(from).internal++;continue;}
+    const key=JSON.stringify([from,to]);
+    if (!links.has(key)) links.set(key,{from,to,kind:'file dependencies',count:0});
+    links.get(key).count++;
+  }
+  const nodes=[...groups.values()].sort((a,b)=>a.id.localeCompare(b.id));
+  const edges=[...links.values()].sort((a,b)=>a.from.localeCompare(b.from)||a.to.localeCompare(b.to));
+  return {nodes,edges,truncated:Boolean(graph.truncated)};
+}
+module.exports = { layout, projectArchitecture };
