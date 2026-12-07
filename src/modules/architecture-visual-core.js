@@ -86,4 +86,22 @@ function projectArchitecture(graph) {
   const edges=[...links.values()].sort((a,b)=>a.from.localeCompare(b.from)||a.to.localeCompare(b.to));
   return {nodes,edges,truncated:Boolean(graph.truncated)};
 }
-module.exports = { layout, projectArchitecture };
+function architectureEvidence(graph) {
+  const known=new Set(graph.nodes.map(n=>n.id));
+  const groups=new Map();
+  for(const n of graph.nodes){
+    const parts=n.id.split('/');
+    const id=parts.length>2?parts.slice(0,2).join('/'):parts.length>1?parts[0]:'(root)';
+    if(!groups.has(id))groups.set(id,[]);
+    groups.get(id).push(n.id);
+  }
+  const boundaries=new Map();
+  for(const e of graph.configuration?.entries||[]){
+    if(!known.has(e.file)||!known.has(e.target))continue;
+    if(!boundaries.has(e.file))boundaries.set(e.file,[]);
+    boundaries.get(e.file).push({target:e.target,field:e.field});
+  }
+  return {groups:[...groups].sort(([a],[b])=>a.localeCompare(b)).map(([id,files])=>({id,files:files.sort()})),
+    boundaries:[...boundaries].sort(([a],[b])=>a.localeCompare(b)).map(([manifest,entries])=>({manifest,entries}))};
+}
+module.exports = { layout, projectArchitecture, architectureEvidence };
