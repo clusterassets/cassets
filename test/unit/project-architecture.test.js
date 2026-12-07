@@ -1,0 +1,3 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const {projectArchitecture}=require('../../src/modules/architecture-visual-core');
+test('project architecture aggregates actual cross-directory edges without inventing links',()=>{const graph={nodes:['src/api/a.ts','src/api/b.ts','src/db/c.ts','README.md'].map(id=>({id})),edges:[{from:'src/api/a.ts',to:'src/api/b.ts'},{from:'src/api/a.ts',to:'src/db/c.ts'},{from:'src/api/b.ts',to:'src/db/c.ts'},{from:'src/db/c.ts',to:'missing'}]};const p=projectArchitecture(graph);assert.equal(p.nodes.length,3);assert.equal(p.nodes.find(n=>n.id==='src/api').internal,1);assert.deepEqual(p.edges,[{from:'src/api',to:'src/db',kind:'file dependencies',count:2}]);assert.equal(graph.edges.length,4);});
