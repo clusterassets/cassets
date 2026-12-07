@@ -136,15 +136,19 @@ function view(graph, selected, direction, depth, nonce, type = 'all', kind = 'al
   const svgEdges = visual.edges.map((edge, i) => {
     const from = positions.get(edge.from), to = positions.get(edge.to);
     if (!from || !to) return '';
-    const x1 = from.x + from.width / 2, y1 = from.y + from.height / 2;
-    const x2 = to.x + to.width / 2, y2 = to.y + to.height / 2;
+    const dx = to.x-from.x, dy = to.y-from.y;
+    const horizontal = Math.abs(dx) >= Math.abs(dy);
+    const x1 = from.x + (horizontal ? (dx>=0?from.width:0) : from.width/2);
+    const x2 = to.x + (horizontal ? (dx>=0?0:to.width) : to.width/2);
+    const y1 = from.y + (horizontal ? from.height/2 : (dy>=0?from.height:0));
+    const y2 = to.y + (horizontal ? to.height/2 : (dy>=0?0:to.height));
     return '<g role="button" tabindex="0" data-edge="' + i + '" aria-label="Open evidence for ' +
       escapeHtml(edge.from + ' to ' + edge.to) + '"><line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 +
       '" stroke="currentColor" stroke-opacity=".5" stroke-width="2" marker-end="url(#arrow)"/><line x1="' + x1 +
       '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="transparent" stroke-width="16"/></g>';
   }).join('');
   const svgNodes = visual.nodes.map(n => '<g data-node="' + escapeHtml(n.id) + '" role="button" tabindex="0" aria-label="Select ' +
-    escapeHtml(n.id) + '"><rect x="' + n.x + '" y="' + n.y + '" width="' + n.width + '" height="' + n.height +
+    escapeHtml(n.id) + '"><title>' + escapeHtml(n.id) + '</title><rect x="' + n.x + '" y="' + n.y + '" width="' + n.width + '" height="' + n.height +
     '" rx="8" fill="' + (n.id === selected ? 'var(--vscode-button-background)' : 'var(--vscode-editorWidget-background)') +
     '" stroke="var(--vscode-focusBorder)"/><text x="' + (n.x+8) + '" y="' + (n.y+24) +
     '" fill="var(--vscode-foreground)" font-size="12">' + escapeHtml(n.id.length > 27 ? n.id.slice(0,24)+'…' : n.id) +
@@ -172,7 +176,7 @@ ${graph.inventory ? '<p>Inventory: ' + Object.entries(graph.inventory.counts).ma
 <label for="kind">Relationship</label><select id="kind"><option value="all">All</option>${kinds.map(k => '<option value="'+escapeHtml(k)+'" '+(kind===k?'selected':'')+'>'+escapeHtml(k)+'</option>').join('')}</select>
 <button id="mermaid">${icon("download")} Export Mermaid</button></details>
 <section><h2>${escapeHtml(selected || "Overall connected architecture")}</h2><p>${selected ? "Focused file" : "Connected files only · isolated files remain in inventory · direction and depth apply to focused files"}</p><p>Type: ${escapeHtml(item?.node.type || 'unknown')} · Analyzer: ${escapeHtml(item?.node.analyzer || 'none')}</p><p>Incoming: ${item?.incoming.length || 0} · Outgoing: ${item?.outgoing.length || 0} · View: ${slice.nodes.length} nodes, ${slice.edges.length} edges ${slice.truncated ? '(bounded)' : ''}</p></section>
-<section><h2>${icon("network")} Dependency map</h2><small>Bounded to 90 nodes / 180 edges. Select nodes to explore. Zoom and pan are local to the graph. ${visual.truncated ? 'View truncated.' : ''}</small>
+<section><h2>${icon("network")} Dependency map</h2><small>Showing ${visual.nodes.length} nodes / ${visual.edges.length} edges (maximum 90 / 180). ${visual.truncated ? "View bounded; select a file to explore further." : ""} ${visual.edges.length === 0 ? "No detected connections in this view. Review unresolved references and scan coverage." : "Select a node to explore; select an edge to open evidence."} ${visual.truncated ? 'View truncated.' : ''}</small>
 <div class="actions"><button id="zoom-in">${icon("zoom-in")} Zoom +</button><button id="zoom-out">${icon("zoom-out")} Zoom −</button><button id="zoom-reset">${icon("maximize")} Reset view</button></div>
 <div id="graph-viewport" tabindex="0" aria-label="Dependency graph; use buttons for zoom">
 <svg id="architecture-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${visual.width} ${visual.height}" width="${visual.width}" height="${visual.height}" role="img" aria-label="Architecture dependencies">
