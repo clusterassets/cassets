@@ -12,8 +12,27 @@ function layout(graph, selected, direction = 'both', depth = 1, type = 'all', ki
       if (ids.size + extra > 90 || edges.length >= 180) continue;
       ids.add(e.from); ids.add(e.to); edges.push(e);
     }
-    const nodes = graph.nodes.filter(n => ids.has(n.id)).map((n,i) => ({...n,x:20+(i%4)*240,y:20+Math.floor(i/4)*90,width:190,height:60}));
-    return {nodes,edges,truncated:edges.length<candidates.length,width:980,height:Math.max(170,Math.ceil(nodes.length/4)*90+30)};
+    const peers = new Map([...ids].map(id => [id, new Set()]));
+    const incoming = new Map([...ids].map(id => [id, 0]));
+    for (const e of edges) { peers.get(e.from).add(e.to); peers.get(e.to).add(e.from); incoming.set(e.to,incoming.get(e.to)+1); }
+    const byId = new Map(graph.nodes.map(n => [n.id,n]));
+    const visited = new Set(), nodes = [];
+    let offset = 20, width = 260;
+    const roots = [...ids].sort((a,b)=>incoming.get(a)-incoming.get(b)||a.localeCompare(b));
+    for (const root of roots) {
+      if (visited.has(root)) continue;
+      const queue = [[root,0]], rows = new Map();
+      visited.add(root);
+      for (let i=0;i<queue.length;i++) {
+        const [id,depth] = queue[i], col = Math.min(depth,4);
+        const row = rows.get(col)||0; rows.set(col,row+1);
+        nodes.push({...byId.get(id),x:20+col*240,y:offset+row*90,width:190,height:60});
+        width=Math.max(width,260+col*240);
+        for (const peer of [...peers.get(id)].sort()) if (!visited.has(peer)) {visited.add(peer);queue.push([peer,depth+1]);}
+      }
+      offset+=Math.max(...rows.values())*90+40;
+    }
+    return {nodes,edges,truncated:edges.length<candidates.length,width,height:Math.max(170,offset)};
   }
   const projected = neighborhood(graph, selected, direction, depth, 90);
   const visible = projected.nodes.filter(n => n.id === selected || type === 'all' || n.type === type);
