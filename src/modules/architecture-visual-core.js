@@ -104,4 +104,27 @@ function architectureEvidence(graph) {
   return {groups:[...groups].sort(([a],[b])=>a.localeCompare(b)).map(([id,files])=>({id,files:files.sort()})),
     boundaries:[...boundaries].sort(([a],[b])=>a.localeCompare(b)).map(([manifest,entries])=>({manifest,entries}))};
 }
-module.exports = { layout, projectArchitecture, architectureEvidence };
+// Exact package identifiers only; a reference is not proof of runtime connectivity.
+function integrationEvidence(graph) {
+  const catalog = {
+    api: ['express','fastify','koa','@nestjs/core','@nestjs/common','hono','@hapi/hapi'],
+    persistence: ['pg','mysql2','mysql','mongodb','mongoose','@prisma/client','typeorm','sequelize','better-sqlite3','redis','ioredis'],
+    messaging: ['amqplib','kafkajs','nats','bullmq'],
+    external: ['axios','undici','@aws-sdk/client-s3','@aws-sdk/client-sqs','twilio','@sendgrid/mail']
+  };
+  const categories=new Map(Object.entries(catalog).flatMap(([category,packages])=>packages.map(p=>[p,category])));
+  const known=new Set(graph.nodes.map(n=>n.id)), groups=new Map();
+  for(const e of graph.external||[]){
+    if(!known.has(e.from)||typeof e.specifier!=='string'||e.analyzer!=='javascript')continue;
+    const parts=e.specifier.split('/');
+    const name=parts[0].startsWith('@')?parts.slice(0,2).join('/'):parts[0];
+    const category=categories.get(name);
+    if(!category)continue;
+    const key=JSON.stringify([category,name]);
+    if(!groups.has(key))groups.set(key,{category,name,count:0,evidence:[]});
+    const g=groups.get(key);g.count++;
+    if(g.evidence.length<20)g.evidence.push({file:e.from,line:e.line,specifier:e.specifier});
+  }
+  return [...groups.values()].sort((a,b)=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name));
+}
+module.exports = { layout, projectArchitecture, architectureEvidence, integrationEvidence };
