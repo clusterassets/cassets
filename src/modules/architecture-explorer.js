@@ -2,7 +2,7 @@
 const vscode = require('vscode');
 const { discover, projectIntelligence, projectSemantic } = require('./architecture-core');
 const { neighborhood, detail, disconnectedIndicators, engineeringMetrics } = require('./architecture-view-core');
-const { layout, projectArchitecture, architectureEvidence } = require('./architecture-visual-core');
+const { layout, projectArchitecture, architectureEvidence, integrationEvidence } = require('./architecture-visual-core');
 const { safeRelative, knownSource, boundedLine, containedSource } = require('./architecture-navigation');
 const crypto = require('node:crypto');
 const { requestDocumentSymbols, createSymbolCache, searchWorkspaceSymbols } = require('./architecture-provider');
@@ -115,6 +115,11 @@ function semanticMap(base, overlay, selectedIndex) {
   return '<p>Selected symbol map · '+shown.length+' of '+edges.length+' candidate edges</p><svg viewBox="0 0 690 '+height+'" width="100%" role="img" aria-label="Selected symbol candidate relationships"><defs><marker id="semantic-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="currentColor"/></marker></defs>'+rows+'<rect x="280" y="'+(center-16)+'" width="160" height="32" rx="5" fill="var(--vscode-editorWidget-background)" stroke="currentColor"/><text x="360" y="'+(center+4)+'" text-anchor="middle" font-size="11" fill="currentColor">'+escapeHtml(focus.name.slice(0,24))+'</text></svg>';
 }
 const {icon} = require('./codesight-icons');
+function integrationDiagram(graph) {
+  const groups=integrationEvidence(graph);
+  const rows=groups.map(g=>'<details><summary>'+icon('link')+' '+escapeHtml(g.category)+' · '+escapeHtml(g.name)+' · '+g.count+' references</summary><ul>'+g.evidence.map(e=>'<li><button data-select="'+escapeHtml(e.file)+'">'+escapeHtml(e.file)+'</button> <button data-open="'+escapeHtml(e.file)+'" data-line="'+boundedLine(e.line)+'">Open evidence</button> · '+escapeHtml(e.specifier)+'</li>').join('')+'</ul>'+(g.count>20?'<p>First 20 references shown.</p>':'')+'</details>').join('');
+  return '<h3>Integration reference evidence</h3><p>Recognized JavaScript package references only. API frameworks, persistence, messaging and external clients are candidates; endpoints, credentials, deployed services and runtime connections are not established. Coverage unknown.</p>'+(rows||'<p>No recognized integration package references in the admitted snapshot.</p>');
+}
 function projectDrilldown(graph) {
   const evidence=architectureEvidence(graph);
   const groups=evidence.groups.slice(0,90).map((g,i)=>'<details id="project-group-'+i+'"><summary>'+escapeHtml(g.id)+' · '+g.files.length+' files</summary><ul>'+g.files.slice(0,100).map(file=>'<li><button data-select="'+escapeHtml(file)+'">'+escapeHtml(file)+'</button> <button data-open="'+escapeHtml(file)+'" data-line="1">Open source</button></li>').join('')+'</ul>'+(g.files.length>100?'<p>First 100 files; use source search for remaining files.</p>':'')+'</details>').join('');
@@ -187,7 +192,7 @@ function view(graph, selected, direction, depth, nonce, type = 'all', kind = 'al
 <details id="coverage"><summary>${icon("info-circle")} Scan coverage and limitations</summary><p>${graph.intelligence ? 'Intelligence schema v' + graph.intelligence.schemaVersion + ' · ' + graph.intelligence.entities.length + ' indexed files · Inventory completeness unknown' : 'Legacy graph'} </p>
 ${graph.inventory ? '<p>Inventory: ' + Object.entries(graph.inventory.counts).map(([status,count]) => escapeHtml(status) + ': ' + count).join(' · ') + ' · Excluded paths not enumerated</p>' : ''}
 </details><div class="metrics" aria-label="Scan metrics">${[['file-code','Files',graph.nodes.length,'files'],['network','Local edges',graph.edges.length,'edges'],['alert-triangle','Unresolved',graph.unresolved.length,'warning'],['external-link','External',graph.external.length,'external']].map(([glyph,label,count,tone])=>'<div class="metric '+tone+'">'+icon(glyph)+'<strong>'+count+'</strong><span>'+label+'</span></div>').join('')}</div>
-<section><h2>${icon("network")} Project system architecture</h2>${systemDiagram(graph)}${projectDrilldown(graph)}</section><h2>${icon("file-code")} Source code relationships</h2><div class="toolbar"><label for="search-node">Find a file or module</label><input id="search-node" type="search" placeholder="Search files…" aria-controls="node"><button id="find-file">${icon("search")} Find</button><button id="open" ${selected ? "" : "disabled"}>${icon("external-link")} Open source</button></div>
+<section><h2>${icon("network")} Project system architecture</h2>${systemDiagram(graph)}${integrationDiagram(graph)}${projectDrilldown(graph)}</section><h2>${icon("file-code")} Source code relationships</h2><div class="toolbar"><label for="search-node">Find a file or module</label><input id="search-node" type="search" placeholder="Search files…" aria-controls="node"><button id="find-file">${icon("search")} Find</button><button id="open" ${selected ? "" : "disabled"}>${icon("external-link")} Open source</button></div>
 <div class="quick-actions" role="group" aria-label="Connection direction"><button id="show-both" aria-pressed="${direction==='both'}">${icon("network")} Connections</button><button id="show-uses" aria-pressed="${direction==='outgoing'}">${icon("arrow-up-right")} Uses</button><button id="show-used-by" aria-pressed="${direction==='incoming'}">${icon("arrow-down-left")} Used by</button></div>
 <label for="node">Focused file</label><select id="node"><option value="" ${selected === "" ? "selected" : ""}>Overall connected architecture</option>${items}</select><p id="file-match-count" role="status"></p><p id="action-status" role="status" aria-live="polite">Ready</p>
 <details id="advanced"><summary>${icon("adjustments")} Advanced filters and export</summary>
