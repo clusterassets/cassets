@@ -1,0 +1,3 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const {architectureEvidence}=require('../../src/modules/architecture-visual-core');
+test('entry evidence requires both admitted endpoints and retains isolated groups',()=>{const graph={nodes:['package.json','src/api/main.ts','docs/readme.md'].map(id=>({id})),configuration:{entries:[{file:'package.json',target:'src/api/main.ts',field:'main'},{file:'package.json',target:'missing.ts',field:'types'}]}};const e=architectureEvidence(graph);assert.equal(e.groups.length,3);assert.deepEqual(e.boundaries,[{manifest:'package.json',entries:[{target:'src/api/main.ts',field:'main'}]}]);assert.equal(architectureEvidence({nodes:[]}).boundaries.length,0);});
