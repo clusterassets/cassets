@@ -73,3 +73,22 @@ test('architecture explorer tolerates an empty graph without crashing', t => {
   assert.match(html,/No relationships in selected view/);
   assert.match(html,/No declared local entry targets in admitted snapshot/);
 });
+
+test('provider diagram preserves relationship indices, escapes labels and bounds results', t=>{
+  const original=Module._load;
+  Module._load=function(request){if(request==='vscode')return {};return original.apply(this,arguments);};
+  const modulePath=require.resolve('../../src/modules/architecture-explorer');
+  let diagram;
+  try {delete require.cache[modulePath];diagram=require(modulePath).providerRelationshipDiagram;}
+  finally {Module._load=original;t.after(()=>delete require.cache[modulePath]);}
+  const relationships=Array.from({length:30},(_,i)=>({name:'<peer'+i+'>',file:i===0?null:'src/a.ts',targetRange:{start:{line:0,character:0},end:{line:0,character:1}}}));
+  const html=diagram({status:'available',kind:'outgoing',name:'main',relationships});
+  assert.match(html,/24 of 30 candidate results/);
+  assert.match(html,/data-target="1"/);
+  assert.doesNotMatch(html,/data-target="0"/);
+  assert.doesNotMatch(html,/data-target="24"/);
+  assert.match(html,/&lt;peer1&gt;/);
+  assert.doesNotMatch(html,/<peer1>/);
+  assert.equal(diagram({status:'loading'}),'');
+  assert.match(diagram({status:'available',relationships:[]}),/No candidate relationships/);
+});
