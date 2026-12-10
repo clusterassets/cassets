@@ -103,7 +103,10 @@ function sampledCallDiagram(sample,selected) {
   const edges=visual.edges.map(e=>{
     const a=positions.get(e.from),b=positions.get(e.to);
     if(!a||!b)return '';
-    return '<line x1="'+(a.x+a.width/2)+'" y1="'+(a.y+a.height/2)+'" x2="'+(b.x+b.width/2)+'" y2="'+(b.y+b.height/2)+'" stroke="currentColor" marker-end="url(#sample-arrow)"/>';
+    const dx=b.x-a.x,dy=b.y-a.y,horizontal=Math.abs(dx)>=Math.abs(dy);
+    const x1=a.x+(horizontal?(dx>0?a.width:0):a.width/2),x2=b.x+(horizontal?(dx>0?0:b.width):b.width/2);
+    const y1=a.y+(horizontal?a.height/2:(dy>0?a.height:0)),y2=b.y+(horizontal?b.height/2:(dy>0?0:b.height));
+    return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="currentColor" marker-end="url(#sample-arrow)"/>';
   }).join('');
   const nodes=visual.nodes.map(n=>{
     const label=String(n.name||'Unknown'),file=n.file;
