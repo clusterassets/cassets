@@ -9,3 +9,10 @@ test('cancelled discovery does not start provider requests',async()=>{
  const r=await discoverProjectCalls({nodes:[{id:'a.ts',type:'typescript'}]},async()=>{throw Error('unexpected request');},()=>false);
  assert.equal(r.status,'cancelled');assert.equal(r.attempted,0);
 });
+
+test('call projection preserves overloads and unresolved targets, filters by file',()=>{
+ const {projectCallGraph}=require('../../src/modules/project-call-discovery');
+ const range=line=>({start:{line,character:0},end:{line,character:1}});
+ const sample={relationships:[{sourceFile:'a.ts',sourceName:'f',sourceRange:range(1),targetFile:'b.ts',targetName:'g',targetRange:range(2)},{sourceFile:'a.ts',sourceName:'f',sourceRange:range(3),targetFile:null,targetName:'unknown'}]};
+ const all=projectCallGraph(sample);assert.equal(all.nodes.length,4);assert.equal(all.edges.length,2);assert.equal(projectCallGraph(sample,'b.ts').edges.length,1);assert.equal(projectCallGraph(sample,'missing.ts').edges.length,0);assert.equal(all.completeness,'unknown');
+});

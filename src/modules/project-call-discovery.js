@@ -24,7 +24,7 @@ async function discoverProjectCalls(graph, request, current, progress=()=>{}) {
       if(response.status==='busy'||response.status==='timeout'){result.truncated=true;return result;}
       if(response.status!=='available')continue;
       for(const r of response.relationships.slice(0,20)){
-        result.relationships.push({sourceFile:file,sourceName:symbol.name,targetFile:r.file||null,targetName:r.name});
+        result.relationships.push({sourceFile:file,sourceName:symbol.name,sourceRange:symbol.selectionRange,targetFile:r.file||null,targetName:r.name,targetRange:r.targetRange});
       }
       if(response.truncated||response.relationships.length>20)result.truncated=true;
     }
@@ -33,4 +33,20 @@ async function discoverProjectCalls(graph, request, current, progress=()=>{}) {
   if(!current())result.status='cancelled';
   return result;
 }
-module.exports={discoverProjectCalls};
+// Projection of sampled provider evidence; never merge overloads by name alone.
+function projectCallGraph(sample, file='') {
+  const nodes=new Map(), edges=[];
+  const add=(path,name,range,unique)=>{
+    const id=JSON.stringify([path,name,range||unique]);
+    if(!nodes.has(id))nodes.set(id,{id,file:path,name,range});
+    return id;
+  };
+  for(const [i,r] of (sample.relationships||[]).entries()){
+    if(file&&r.sourceFile!==file&&r.targetFile!==file)continue;
+    const from=add(r.sourceFile,r.sourceName,r.sourceRange,'source:'+i);
+    const to=add(r.targetFile,r.targetName,r.targetRange,'target:'+i);
+    edges.push({from,to,kind:'candidate call',index:i});
+  }
+  return {nodes:[...nodes.values()],edges,truncated:Boolean(sample.truncated),completeness:'unknown'};
+}
+module.exports={discoverProjectCalls,projectCallGraph};
