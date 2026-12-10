@@ -1,0 +1,36 @@
+'use strict';
+// Explicit, bounded sampling. Provider results remain candidates.
+async function discoverProjectCalls(graph, request, current, progress=()=>{}) {
+  const files=graph.nodes.filter(n=>['javascript','typescript','python','go','rust','java','csharp','cpp','c'].includes(n.type)).map(n=>n.id).sort();
+  const result={status:'available',eligible:files.length,attempted:0,available:0,queried:0,relationships:[],symbols:[],completeness:'unknown',truncated:false};
+  const deadline=Date.now()+20000;
+  const active=()=>current()&&Date.now()<deadline;
+  for(const file of files.slice(0,12)){
+    if(!active()||result.queried>=24)break;
+    result.attempted++;progress(result.attempted,Math.min(files.length,12));
+    const snapshot=await request(file,{});
+    if(!active())break;
+    if(snapshot.status==='busy'||snapshot.status==='timeout')break;
+    if(snapshot.status!=='available')continue;
+    result.available++;
+    const callable=snapshot.symbols.filter(s=>[5,8,11].includes(s.kind));
+    if(callable.length>4||snapshot.truncated)result.truncated=true;
+    for(const symbol of callable.slice(0,4)){
+      if(!active()||result.queried>=24)break;
+      result.queried++;
+      const response=await request(file,{relationship:'outgoing',symbol,documentVersion:snapshot.documentVersion});
+      if(!active())break;
+      result.symbols.push({file,name:symbol.name,status:response.status});
+      if(response.status==='busy'||response.status==='timeout'){result.truncated=true;return result;}
+      if(response.status!=='available')continue;
+      for(const r of response.relationships.slice(0,20)){
+        result.relationships.push({sourceFile:file,sourceName:symbol.name,targetFile:r.file||null,targetName:r.name});
+      }
+      if(response.truncated||response.relationships.length>20)result.truncated=true;
+    }
+  }
+  result.truncated=result.truncated||result.attempted<files.length||result.queried>=24||!active();
+  if(!current())result.status='cancelled';
+  return result;
+}
+module.exports={discoverProjectCalls};

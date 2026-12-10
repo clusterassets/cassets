@@ -1,0 +1,11 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const {discoverProjectCalls}=require('../../src/modules/project-call-discovery');
+test('bounded sequential calls and incomplete coverage',async()=>{
+ const graph={nodes:Array.from({length:20},(_,i)=>({id:'f'+i+'.ts',type:'typescript'}))};
+ const r=await discoverProjectCalls(graph,async(file,opts)=>opts.relationship?{status:'available',relationships:Array.from({length:30},()=>({file,name:'callee'}))}:{status:'available',documentVersion:1,symbols:Array.from({length:6},()=>({kind:11,name:'caller'}))},()=>true);
+ assert.equal(r.queried,24);assert.equal(r.attempted,6);assert.equal(r.relationships.length,480);assert.equal(r.truncated,true);assert.equal(r.completeness,'unknown');
+});
+test('cancelled discovery does not start provider requests',async()=>{
+ const r=await discoverProjectCalls({nodes:[{id:'a.ts',type:'typescript'}]},async()=>{throw Error('unexpected request');},()=>false);
+ assert.equal(r.status,'cancelled');assert.equal(r.attempted,0);
+});
