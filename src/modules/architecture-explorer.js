@@ -1,6 +1,6 @@
 'use strict';
 const vscode = require('vscode');
-const {discoverProjectCalls}=require('./project-call-discovery');
+const {discoverProjectCalls,projectCallGraph}=require('./project-call-discovery');
 const { discover, projectIntelligence, projectSemantic } = require('./architecture-core');
 const { neighborhood, detail, disconnectedIndicators, engineeringMetrics } = require('./architecture-view-core');
 const { layout, projectArchitecture, architectureEvidence, integrationEvidence } = require('./architecture-visual-core');
@@ -95,6 +95,21 @@ function escapeHtml(value) {
 }
 function symbolKind(kind) {
   return ['File','Module','Namespace','Package','Class','Method','Property','Field','Constructor','Enum','Interface','Function','Variable','Constant','String','Number','Boolean','Array','Object','Key','Null','Enum member','Struct','Event','Operator','Type parameter'][kind] || 'Symbol';
+}
+function sampledCallDiagram(sample,selected) {
+  if(sample?.status!=='available')return '';
+  const graph=projectCallGraph(sample,selected), visual=layout(graph,'');
+  const positions=new Map(visual.nodes.map(n=>[n.id,n]));
+  const edges=visual.edges.map(e=>{
+    const a=positions.get(e.from),b=positions.get(e.to);
+    if(!a||!b)return '';
+    return '<line x1="'+(a.x+a.width/2)+'" y1="'+(a.y+a.height/2)+'" x2="'+(b.x+b.width/2)+'" y2="'+(b.y+b.height/2)+'" stroke="currentColor" marker-end="url(#sample-arrow)"/>';
+  }).join('');
+  const nodes=visual.nodes.map(n=>{
+    const label=String(n.name||'Unknown'),file=n.file;
+    return '<g><title>'+escapeHtml(label+' · '+(file||'Unresolved'))+'</title><rect x="'+n.x+'" y="'+n.y+'" width="'+n.width+'" height="'+n.height+'" rx="6" fill="var(--vscode-editorWidget-background)" stroke="currentColor"/><text x="'+(n.x+8)+'" y="'+(n.y+18)+'" fill="currentColor" font-size="11">'+escapeHtml(label.slice(0,26))+'</text><text x="'+(n.x+8)+'" y="'+(n.y+34)+'" fill="currentColor" font-size="9">'+escapeHtml((file||'Unresolved').slice(-28))+'</text></g>';
+  }).join('');
+  return '<p>Call graph · '+(selected?'Focused file: '+escapeHtml(selected):'All sampled files')+' · '+visual.nodes.length+' of '+graph.nodes.length+' nodes · '+visual.edges.length+' of '+graph.edges.length+' candidate edges. Coverage unknown.</p><div class="project-diagram"><svg width="'+visual.width+'" height="'+visual.height+'" role="img" aria-label="Sampled project calls"><defs><marker id="sample-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="currentColor"/></marker></defs>'+edges+nodes+'</svg></div><ul>'+graph.nodes.filter(n=>n.file).slice(0,90).map(n=>'<li>'+escapeHtml(n.name||'Unknown')+' · <button data-select="'+escapeHtml(n.file)+'">'+escapeHtml(n.file)+'</button> <button data-open="'+escapeHtml(n.file)+'" data-line="'+boundedLine((n.range?.start?.line??0)+1)+'">Open source</button></li>').join('')+'</ul>';
 }
 function providerRelationshipDiagram(response) {
   if(response?.status!=='available')return '';
@@ -207,7 +222,7 @@ function view(graph, selected, direction, depth, nonce, type = 'all', kind = 'al
 <details id="coverage"><summary>${icon("info-circle")} Scan coverage and limitations</summary><p>${graph.intelligence ? 'Intelligence schema v' + graph.intelligence.schemaVersion + ' · ' + graph.intelligence.entities.length + ' indexed files · Inventory completeness unknown' : 'Legacy graph'} </p>
 ${graph.inventory ? '<p>Inventory: ' + Object.entries(graph.inventory.counts).map(([status,count]) => escapeHtml(status) + ': ' + count).join(' · ') + ' · Excluded paths not enumerated</p>' : ''}
 </details><div class="metrics" aria-label="Scan metrics">${[['file-code','Files',graph.nodes.length,'files'],['network','Local edges',graph.edges.length,'edges'],['alert-triangle','Unresolved',graph.unresolved.length,'warning'],['external-link','External',graph.external.length,'external']].map(([glyph,label,count,tone])=>'<div class="metric '+tone+'">'+icon(glyph)+'<strong>'+count+'</strong><span>'+label+'</span></div>').join('')}</div>
-<section><h2>${icon("network")} Project system architecture</h2>${systemDiagram(graph)}<details id="project-calls"><summary>Project call discovery</summary><button id="project-call-start" ${projectCalls?.status==="loading"?"disabled":""}>Discover bounded calls</button><button id="project-call-cancel" ${projectCalls?.status==="loading"?"":"disabled"}>Cancel</button><p>${escapeHtml(projectCalls?.status||"Not requested")} · Coverage unknown · Up to 12 files / 24 callable symbols</p>${projectCalls?.status==="available"?`<p>${projectCalls.attempted} of ${projectCalls.eligible} eligible files attempted · ${projectCalls.queried} symbols queried · ${projectCalls.relationships.length} candidate calls · ${projectCalls.truncated?'Bounded / incomplete':'Sample finished'}</p><ul>${projectCalls.relationships.map(r=>'<li>'+escapeHtml(r.sourceName)+' → '+escapeHtml(r.targetName||"Unknown")+' · '+escapeHtml(r.targetFile||"Unresolved")+'</li>').join("")}</ul>`:""}</details>${integrationDiagram(graph)}${projectDrilldown(graph)}</section><h2>${icon("file-code")} Source code relationships</h2><div class="toolbar"><label for="search-node">Find a file or module</label><input id="search-node" type="search" placeholder="Search files…" aria-controls="node"><button id="find-file">${icon("search")} Find</button><button id="open" ${selected ? "" : "disabled"}>${icon("external-link")} Open source</button></div>
+<section><h2>${icon("network")} Project system architecture</h2>${systemDiagram(graph)}<details id="project-calls"><summary>Project call discovery</summary><button id="project-call-start" ${projectCalls?.status==="loading"?"disabled":""}>Discover bounded calls</button><button id="project-call-cancel" ${projectCalls?.status==="loading"?"":"disabled"}>Cancel</button><p>${escapeHtml(projectCalls?.status||"Not requested")} · Coverage unknown · Up to 12 files / 24 callable symbols</p>${projectCalls?.status==="available"?`<p>${projectCalls.attempted} of ${projectCalls.eligible} eligible files attempted · ${projectCalls.queried} symbols queried · ${projectCalls.relationships.length} candidate calls · ${projectCalls.truncated?'Bounded / incomplete':'Sample finished'}</p><ul>${projectCalls.relationships.map(r=>'<li>'+escapeHtml(r.sourceName)+' → '+escapeHtml(r.targetName||"Unknown")+' · '+escapeHtml(r.targetFile||"Unresolved")+'</li>').join("")}</ul>${sampledCallDiagram(projectCalls,selected)}`:""}</details>${integrationDiagram(graph)}${projectDrilldown(graph)}</section><h2>${icon("file-code")} Source code relationships</h2><div class="toolbar"><label for="search-node">Find a file or module</label><input id="search-node" type="search" placeholder="Search files…" aria-controls="node"><button id="find-file">${icon("search")} Find</button><button id="open" ${selected ? "" : "disabled"}>${icon("external-link")} Open source</button></div>
 <div class="quick-actions" role="group" aria-label="Connection direction"><button id="show-both" aria-pressed="${direction==='both'}">${icon("network")} Connections</button><button id="show-uses" aria-pressed="${direction==='outgoing'}">${icon("arrow-up-right")} Uses</button><button id="show-used-by" aria-pressed="${direction==='incoming'}">${icon("arrow-down-left")} Used by</button></div>
 <label for="node">Focused file</label><select id="node"><option value="" ${selected === "" ? "selected" : ""}>Overall connected architecture</option>${items}</select><p id="file-match-count" role="status"></p><p id="action-status" role="status" aria-live="polite">Ready</p>
 <details id="advanced"><summary>${icon("adjustments")} Advanced filters and export</summary>
