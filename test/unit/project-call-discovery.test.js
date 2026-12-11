@@ -11,10 +11,12 @@ test('cancelled discovery does not start provider requests',async()=>{
 });
 
 test('call projection preserves overloads and unresolved targets, filters by file',()=>{
- const {projectCallGraph}=require('../../src/modules/project-call-discovery');
+ const {projectCallGraph,projectCallSemantic}=require('../../src/modules/project-call-discovery');
  const range=line=>({start:{line,character:0},end:{line,character:1}});
  const sample={relationships:[{sourceFile:'a.ts',sourceName:'f',sourceRange:range(1),targetFile:'b.ts',targetName:'g',targetRange:range(2)},{sourceFile:'a.ts',sourceName:'f',sourceRange:range(3),targetFile:null,targetName:'unknown'}]};
- const all=projectCallGraph(sample);assert.equal(all.nodes.length,4);assert.equal(all.edges.length,2);assert.equal(projectCallGraph(sample,'b.ts').edges.length,1);assert.equal(projectCallGraph(sample,'missing.ts').edges.length,0);assert.equal(all.completeness,'unknown');
+ const base={entities:[{id:'a',kind:'FILE',path:'a.ts'},{id:'b',kind:'FILE',path:'b.ts'}],relationships:[],unresolved:[],completeness:{}};
+ const overlay=projectCallSemantic(base,sample);
+ const all=projectCallGraph(overlay);assert.equal(all.nodes.length,4);assert.equal(all.edges.length,2);assert.equal(projectCallGraph(overlay,'b.ts').edges.length,1);assert.equal(projectCallGraph(overlay,'missing.ts').edges.length,0);assert.equal(all.completeness,'unknown');
 });
 
 test('canonical sampled overlay retains recursive calls and unresolved endpoints without mutating base',()=>{

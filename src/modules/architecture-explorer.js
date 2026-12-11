@@ -97,11 +97,11 @@ function symbolKind(kind) {
   return ['File','Module','Namespace','Package','Class','Method','Property','Field','Constructor','Enum','Interface','Function','Variable','Constant','String','Number','Boolean','Array','Object','Key','Null','Enum member','Struct','Event','Operator','Type parameter'][kind] || 'Symbol';
 }
 function sampledCallDiagram(sample,selected,base) {
-  if(sample?.status!=='available')return '';
-  const graph=projectCallGraph(sample,selected), visual=layout(graph,'');
-  const overlay=base?projectCallSemantic(base,sample):null;
+  if(sample?.status!=='available'||!base)return '';
+  const overlay=projectCallSemantic(base,sample);
+  const graph=projectCallGraph(overlay,selected), visual=layout(graph,'');
   const loops=graph.edges.filter(e=>e.from===e.to);
-  for(const e of loops){if(visual.nodes.length>=90||visual.edges.length>=180)break;if(!visual.nodes.some(n=>n.id===e.from)){const n=graph.nodes.find(n=>n.id===e.from);visual.nodes.push({...n,x:20,y:visual.height,width:190,height:60});visual.height+=100;}visual.edges.push(e);}
+  for(const e of loops){if(visual.edges.length>=180)break;if(!visual.nodes.some(n=>n.id===e.from)){if(visual.nodes.length>=90)continue;const n=graph.nodes.find(n=>n.id===e.from);visual.nodes.push({...n,x:20,y:visual.height,width:190,height:60});visual.height+=100;}visual.edges.push(e);}
   const positions=new Map(visual.nodes.map(n=>[n.id,n]));
   const edges=visual.edges.map(e=>{
     const a=positions.get(e.from),b=positions.get(e.to);
