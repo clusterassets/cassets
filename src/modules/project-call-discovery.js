@@ -34,20 +34,25 @@ async function discoverProjectCalls(graph, request, current, progress=()=>{}) {
   return result;
 }
 // Projection of sampled provider evidence; never merge overloads by name alone.
-function projectCallGraph(sample, file='') {
-  const nodes=new Map(), edges=[];
-  const add=(path,name,range,unique)=>{
-    const id=JSON.stringify([path,name,range||unique]);
-    if(!nodes.has(id))nodes.set(id,{id,file:path,name,range});
-    return id;
-  };
-  for(const [i,r] of (sample.relationships||[]).entries()){
-    if(file&&r.sourceFile!==file&&r.targetFile!==file)continue;
-    const from=add(r.sourceFile,r.sourceName,r.sourceRange,'source:'+i);
-    const to=add(r.targetFile,r.targetName,r.targetRange,'target:'+i);
-    edges.push({from,to,kind:'candidate call',index:i});
+function projectCallGraph(overlay, file='') {
+  const byId=new Map(overlay.entities.filter(e=>e.kind==='SYMBOL').map(e=>[e.id,e]));
+  const nodes=new Map(),edges=[];
+  const add=e=>{nodes.set(e.id,{id:e.id,file:e.path,name:e.name,range:e.selectionRange});};
+  for(const r of overlay.relationships){
+    if(r.kind!=='CALLS')continue;
+    const a=byId.get(r.source),b=byId.get(r.target);
+    if(!a||!b||(file&&a.path!==file&&b.path!==file))continue;
+    add(a);add(b);edges.push({from:a.id,to:b.id,kind:'candidate call'});
   }
-  return {nodes:[...nodes.values()],edges,truncated:Boolean(sample.truncated),completeness:'unknown'};
+  for(const [i,r] of overlay.unresolved.entries()){
+    if(r.kind!=='CALLS')continue;
+    const a=byId.get(r.source);
+    if(!a||(file&&a.path!==file))continue;
+    add(a);const id='unresolved:'+i;
+    nodes.set(id,{id,file:null,name:r.evidence?.targetName||'Unknown'});
+    edges.push({from:a.id,to:id,kind:'unresolved call'});
+  }
+  return {nodes:[...nodes.values()],edges,truncated:Boolean(overlay.completeness.truncated),completeness:'unknown'};
 }
 // Live overlay uses admitted file identities, not scanned content hashes.
 function projectCallSemantic(base,sample) {
@@ -70,7 +75,7 @@ function projectCallSemantic(base,sample) {
     const source=symbol(r.sourceFile,r.sourceName,r.sourceRange);
     if(!source)continue;
     const target=symbol(r.targetFile,r.targetName,r.targetRange);
-    const evidence={file:r.sourceFile,range:r.sourceRange,targetRange:r.targetRange,method:'language-provider',documentVersion:r.documentVersion,contentHash:null};
+    const evidence={file:r.sourceFile,range:r.sourceRange,targetRange:r.targetRange,targetName:r.targetName,callsiteFile:r.callsiteFile,callsites:r.callsites,method:'language-provider',documentVersion:r.documentVersion,contentHash:null};
     if(target)relationships.push({source,target,kind:'CALLS',resolution:'candidate',provenance:'derived',evidence});
     else unresolved.push({source,kind:'CALLS',resolution:'unresolved',provenance:'derived',evidence});
   }
