@@ -10,23 +10,26 @@ async function discoverProjectCalls(graph, request, current, progress=()=>{}) {
     result.attempted++;progress(result.attempted,Math.min(files.length,12));
     const snapshot=await request(file,{});
     if(!active())break;
-    if(snapshot.status==='busy'||snapshot.status==='timeout')break;
+    if(snapshot.status==='busy'||snapshot.status==='timeout'){result.truncated=true;break;}
     if(snapshot.status!=='available')continue;
     result.available++;
     const callable=snapshot.symbols.filter(s=>[5,8,11].includes(s.kind));
     if(callable.length>4||snapshot.truncated)result.truncated=true;
     for(const symbol of callable.slice(0,4)){
       if(!active()||result.queried>=24)break;
+      for(const direction of ['outgoing','incoming']){
+      if(!active()||result.queried>=24){result.truncated=true;break;}
       result.queried++;
-      const response=await request(file,{relationship:'outgoing',symbol,documentVersion:snapshot.documentVersion});
+      const response=await request(file,{relationship:direction,symbol,documentVersion:snapshot.documentVersion});
       if(!active())break;
-      result.symbols.push({file,name:symbol.name,status:response.status});
+      result.symbols.push({file,name:symbol.name,status:response.status,direction});
       if(response.status==='busy'||response.status==='timeout'){result.truncated=true;return result;}
       if(response.status!=='available')continue;
       for(const r of response.relationships.slice(0,20)){
-        result.relationships.push({sourceFile:file,sourceName:symbol.name,sourceRange:symbol.selectionRange,documentVersion:snapshot.documentVersion,callsiteFile:r.callsiteFile,callsites:r.callsites,targetFile:r.file||null,targetName:r.name,targetRange:r.targetRange});
+        result.relationships.push(direction==='incoming'?{sourceFile:r.file||null,sourceName:r.name,sourceRange:r.targetRange,targetFile:file,targetName:symbol.name,targetRange:symbol.selectionRange,targetDocumentVersion:snapshot.documentVersion,callsiteFile:r.callsiteFile,callsites:r.callsites,direction}:{sourceFile:file,sourceName:symbol.name,sourceRange:symbol.selectionRange,documentVersion:snapshot.documentVersion,callsiteFile:r.callsiteFile,callsites:r.callsites,targetFile:r.file||null,targetName:r.name,targetRange:r.targetRange,direction});
       }
       if(response.truncated||response.relationships.length>20)result.truncated=true;
+      }
     }
   }
   result.truncated=result.truncated||result.attempted<files.length||result.queried>=24||!active();
@@ -77,11 +80,11 @@ function projectCallSemantic(base,sample) {
   };
   for(const r of (sample.relationships||[]).slice(0,480)){
     const source=symbol(r.sourceFile,r.sourceName,r.sourceRange);
-    if(!source)continue;
     const target=symbol(r.targetFile,r.targetName,r.targetRange);
-    const evidence={file:r.sourceFile,range:r.sourceRange,targetRange:r.targetRange,targetName:r.targetName,callsiteFile:r.callsiteFile,callsites:r.callsites,method:'language-provider',documentVersion:r.documentVersion,contentHash:null};
-    if(target)relationships.push({source,target,kind:'CALLS',resolution:'candidate',provenance:'derived',evidence});
-    else unresolved.push({source,kind:'CALLS',resolution:'unresolved',provenance:'derived',evidence});
+    if(!source&&!target)continue;
+    const evidence={file:r.sourceFile,range:r.sourceRange,targetRange:r.targetRange,targetName:r.targetName,callsiteFile:r.callsiteFile,callsites:r.callsites,method:'language-provider',documentVersion:r.documentVersion,targetDocumentVersion:r.targetDocumentVersion,direction:r.direction,sourceName:r.sourceName,contentHash:null};
+    if(source&&target)relationships.push({source,target,kind:'CALLS',resolution:'candidate',provenance:'derived',evidence});
+    else unresolved.push({source,target,kind:'CALLS',resolution:'unresolved',provenance:'derived',evidence});
   }
   return {...base,entities,relationships,unresolved,completeness:{...base.completeness,scope:'file-graph-and-sampled-live-calls',semanticCompleteness:'unknown',truncated:Boolean(base.completeness.truncated||sample.truncated)}};
 }
