@@ -43,7 +43,8 @@ function projectCallGraph(overlay, file='', relation='all', component='') {
   const byId=new Map(overlay.entities.filter(e=>e.kind==='SYMBOL').map(e=>[e.id,e]));
   const nodes=new Map(),edges=[];
   const versions=new Map();
-  for(const r of [...overlay.relationships,...overlay.unresolved])if(r.kind==='CALLS'&&Number.isSafeInteger(r.evidence?.documentVersion)){const v=r.evidence.documentVersion;versions.set(r.source,versions.has(r.source)&&versions.get(r.source)!==v?null:v);}
+  const recordVersion=(id,v)=>{if(id&&Number.isSafeInteger(v))versions.set(id,versions.has(id)&&versions.get(id)!==v?null:v);};
+  for(const r of [...overlay.relationships,...overlay.unresolved])if(r.kind==='CALLS'){for(const e of r.evidence?.observations||[r.evidence]){recordVersion(r.source,e?.documentVersion);recordVersion(r.target,e?.targetDocumentVersion);}}
   const add=e=>{nodes.set(e.id,{id:e.id,file:e.path,name:e.name,range:e.selectionRange,documentVersion:versions.get(e.id)});};
   for(const r of overlay.relationships){
     if(r.kind!=='CALLS'||relation==='unresolved')continue;
@@ -53,11 +54,12 @@ function projectCallGraph(overlay, file='', relation='all', component='') {
   }
   for(const [i,r] of overlay.unresolved.entries()){
     if(r.kind!=='CALLS'||!['all','unresolved'].includes(relation))continue;
-    const a=byId.get(r.source);
-    if(!a||!admitted(a.path,null))continue;
-    add(a);const id='unresolved:'+i;
-    nodes.set(id,{id,file:null,name:r.evidence?.targetName||'Unknown'});
-    edges.push({from:a.id,to:id,kind:'unresolved call'});
+    const a=byId.get(r.source),b=byId.get(r.target);
+    const known=a||b;
+    if(!known||!admitted(a?.path,b?.path))continue;
+    add(known);const id='unresolved:'+i;
+    nodes.set(id,{id,file:null,name:(a?r.evidence?.targetName:r.evidence?.sourceName)||'Unknown'});
+    edges.push({from:a?a.id:id,to:b?b.id:id,kind:'unresolved call'});
   }
   return {nodes:[...nodes.values()],edges,truncated:Boolean(overlay.completeness.truncated),completeness:'unknown'};
 }
@@ -78,12 +80,18 @@ function projectCallSemantic(base,sample) {
     }
     return id;
   };
+  const calls=new Map();
   for(const r of (sample.relationships||[]).slice(0,480)){
     const source=symbol(r.sourceFile,r.sourceName,r.sourceRange);
     const target=symbol(r.targetFile,r.targetName,r.targetRange);
     if(!source&&!target)continue;
     const evidence={file:r.sourceFile,range:r.sourceRange,targetRange:r.targetRange,targetName:r.targetName,callsiteFile:r.callsiteFile,callsites:r.callsites,method:'language-provider',documentVersion:r.documentVersion,targetDocumentVersion:r.targetDocumentVersion,direction:r.direction,sourceName:r.sourceName,contentHash:null};
-    if(source&&target)relationships.push({source,target,kind:'CALLS',resolution:'candidate',provenance:'derived',evidence});
+    if(source&&target){
+      const key=JSON.stringify([source,target]);
+      const prior=calls.get(key);
+      if(prior){prior.evidence.observations.push(evidence);}
+      else {const edge={source,target,kind:'CALLS',resolution:'candidate',provenance:'derived',evidence:{...evidence,observations:[evidence]}};calls.set(key,edge);relationships.push(edge);}
+    }
     else unresolved.push({source,target,kind:'CALLS',resolution:'unresolved',provenance:'derived',evidence});
   }
   return {...base,entities,relationships,unresolved,completeness:{...base.completeness,scope:'file-graph-and-sampled-live-calls',semanticCompleteness:'unknown',truncated:Boolean(base.completeness.truncated||sample.truncated)}};
