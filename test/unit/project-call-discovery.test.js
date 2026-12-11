@@ -27,3 +27,28 @@ test('canonical sampled overlay retains recursive calls and unresolved endpoints
  const overlay=projectCallSemantic(base,{relationships:[{...source,targetFile:'a.ts',targetName:'f',targetRange:range},{...source,targetFile:'outside.ts',targetName:'g',targetRange:range}]});
  const call=overlay.relationships.find(e=>e.kind==='CALLS');assert.equal(call.source,call.target);assert.equal(overlay.unresolved.length,1);assert.equal(base.entities.length,1);assert.equal(base.relationships.length,0);assert.equal(overlay.completeness.semanticCompleteness,'unknown');
 });
+
+test('canonical call filters combine file, component and relationship',()=>{
+ const {projectCallGraph,projectCallSemantic}=require('../../src/modules/project-call-discovery');
+ const base={entities:[{id:'a',kind:'FILE',path:'src/a.ts'},{id:'b',kind:'FILE',path:'lib/b.ts'}],relationships:[],unresolved:[],completeness:{}};
+ const range={start:{line:0,character:0},end:{line:0,character:1}};
+ const source={sourceFile:'src/a.ts',sourceName:'f',sourceRange:range,documentVersion:2};
+ const overlay=projectCallSemantic(base,{relationships:[{...source,targetFile:'src/a.ts',targetName:'f',targetRange:range},{...source,targetFile:'lib/b.ts',targetName:'g',targetRange:range},{...source,targetName:'unknown'}]});
+ assert.equal(projectCallGraph(overlay,'','recursive','src').edges.length,1);
+ assert.equal(projectCallGraph(overlay,'','unresolved','lib').edges.length,0);
+ assert.equal(projectCallGraph(overlay,'lib/b.ts','resolved','src').edges.length,1);
+ assert.equal(projectCallGraph(overlay,'','resolved').edges.length,2);
+ const nodes=projectCallGraph(overlay).nodes;
+ assert.equal(nodes.find(n=>n.name==='f').documentVersion,2);
+ assert.equal(nodes.find(n=>n.name==='g').documentVersion,undefined);
+});
+test('navigation rejects missing or stale versions and invalid ranges',()=>{
+ const {validCallNavigation}=require('../../src/modules/project-call-discovery');
+ const doc={version:2,lineCount:1,lineAt:()=>({text:'abc'})};
+ const node={documentVersion:2,range:{start:{line:0,character:0},end:{line:0,character:3}}};
+ assert.equal(validCallNavigation(node,doc),true);
+ assert.equal(validCallNavigation({...node,documentVersion:1},doc),false);
+ assert.equal(validCallNavigation({...node,documentVersion:undefined},doc),false);
+ assert.equal(validCallNavigation({...node,range:{start:node.range.end,end:node.range.start}},doc),false);
+ assert.equal(validCallNavigation({...node,range:{start:node.range.start,end:{line:0,character:4}}},doc),false);
+});
