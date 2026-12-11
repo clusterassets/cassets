@@ -34,20 +34,22 @@ async function discoverProjectCalls(graph, request, current, progress=()=>{}) {
   return result;
 }
 // Projection of sampled provider evidence; never merge overloads by name alone.
-function projectCallGraph(overlay, file='') {
+function projectCallGraph(overlay, file='', relation='all', component='') {
+  const matches=p=>typeof p==='string'&&(!component||p.startsWith(component+'/'));
+  const admitted=(a,b)=>(!file||a===file||b===file)&&(!component||matches(a)||matches(b));
   const byId=new Map(overlay.entities.filter(e=>e.kind==='SYMBOL').map(e=>[e.id,e]));
   const nodes=new Map(),edges=[];
   const add=e=>{nodes.set(e.id,{id:e.id,file:e.path,name:e.name,range:e.selectionRange});};
   for(const r of overlay.relationships){
-    if(r.kind!=='CALLS')continue;
+    if(r.kind!=='CALLS'||relation==='unresolved')continue;
     const a=byId.get(r.source),b=byId.get(r.target);
-    if(!a||!b||(file&&a.path!==file&&b.path!==file))continue;
+    if(!a||!b||!admitted(a.path,b.path)||(relation==='recursive'&&a.id!==b.id))continue;
     add(a);add(b);edges.push({from:a.id,to:b.id,kind:'candidate call'});
   }
   for(const [i,r] of overlay.unresolved.entries()){
-    if(r.kind!=='CALLS')continue;
+    if(r.kind!=='CALLS'||!['all','unresolved'].includes(relation))continue;
     const a=byId.get(r.source);
-    if(!a||(file&&a.path!==file))continue;
+    if(!a||!admitted(a.path,null))continue;
     add(a);const id='unresolved:'+i;
     nodes.set(id,{id,file:null,name:r.evidence?.targetName||'Unknown'});
     edges.push({from:a.id,to:id,kind:'unresolved call'});
