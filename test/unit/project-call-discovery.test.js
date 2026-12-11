@@ -3,7 +3,7 @@ const test=require('node:test');const assert=require('node:assert/strict');const
 test('bounded sequential calls and incomplete coverage',async()=>{
  const graph={nodes:Array.from({length:20},(_,i)=>({id:'f'+i+'.ts',type:'typescript'}))};
  const r=await discoverProjectCalls(graph,async(file,opts)=>opts.relationship?{status:'available',relationships:Array.from({length:30},()=>({file,name:'callee'}))}:{status:'available',documentVersion:1,symbols:Array.from({length:6},()=>({kind:11,name:'caller'}))},()=>true);
- assert.equal(r.queried,24);assert.equal(r.attempted,6);assert.equal(r.relationships.length,480);assert.equal(r.truncated,true);assert.equal(r.completeness,'unknown');
+ assert.equal(r.queried,24);assert.equal(r.attempted,3);assert.equal(r.relationships.length,480);assert.equal(r.truncated,true);assert.equal(r.completeness,'unknown');
 });
 test('cancelled discovery does not start provider requests',async()=>{
  const r=await discoverProjectCalls({nodes:[{id:'a.ts',type:'typescript'}]},async()=>{throw Error('unexpected request');},()=>false);
@@ -51,4 +51,26 @@ test('navigation rejects missing or stale versions and invalid ranges',()=>{
  assert.equal(validCallNavigation({...node,documentVersion:undefined},doc),false);
  assert.equal(validCallNavigation({...node,range:{start:node.range.end,end:node.range.start}},doc),false);
  assert.equal(validCallNavigation({...node,range:{start:node.range.start,end:{line:0,character:4}}},doc),false);
+});
+
+test('incoming discovery shares budget and normalizes caller direction',async()=>{
+ const range={start:{line:0,character:0},end:{line:0,character:1}};
+ const r=await discoverProjectCalls({nodes:[{id:'a.ts',type:'typescript'}]},async(file,opts)=>opts.relationship?{status:'available',relationships:[{file:'b.ts',name:'peer',targetRange:range}]}:{status:'available',documentVersion:7,symbols:[{kind:11,name:'f',selectionRange:range}]},()=>true);
+ assert.equal(r.queried,2);
+ assert.equal(r.relationships[1].sourceFile,'b.ts');
+ assert.equal(r.relationships[1].targetFile,'a.ts');
+ assert.equal(r.relationships[1].targetDocumentVersion,7);
+ assert.equal(r.relationships[1].documentVersion,undefined);
+});
+test('exact endpoint pairs reconcile and unresolved incoming caller is retained',()=>{
+ const {projectCallGraph,projectCallSemantic}=require('../../src/modules/project-call-discovery');
+ const base={entities:[{id:'a',kind:'FILE',path:'a.ts'},{id:'b',kind:'FILE',path:'b.ts'}],relationships:[],unresolved:[],completeness:{}};
+ const range={start:{line:0,character:0},end:{line:0,character:1}};
+ const edge={sourceFile:'a.ts',sourceName:'f',sourceRange:range,targetFile:'b.ts',targetName:'g',targetRange:range};
+ const overlay=projectCallSemantic(base,{relationships:[{...edge,documentVersion:2},{...edge,targetDocumentVersion:3},{...edge,sourceFile:null,sourceName:'external',targetDocumentVersion:3}]});
+ const graph=projectCallGraph(overlay);
+ assert.equal(graph.edges.length,2);
+ assert.equal(graph.nodes.find(n=>n.name==='g').documentVersion,3);
+ assert.equal(graph.nodes.find(n=>n.name==='f').documentVersion,2);
+ assert.equal(graph.edges.find(e=>e.kind==='unresolved call').from,graph.nodes.find(n=>n.name==='external').id);
 });
