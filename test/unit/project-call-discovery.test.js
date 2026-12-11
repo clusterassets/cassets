@@ -16,3 +16,12 @@ test('call projection preserves overloads and unresolved targets, filters by fil
  const sample={relationships:[{sourceFile:'a.ts',sourceName:'f',sourceRange:range(1),targetFile:'b.ts',targetName:'g',targetRange:range(2)},{sourceFile:'a.ts',sourceName:'f',sourceRange:range(3),targetFile:null,targetName:'unknown'}]};
  const all=projectCallGraph(sample);assert.equal(all.nodes.length,4);assert.equal(all.edges.length,2);assert.equal(projectCallGraph(sample,'b.ts').edges.length,1);assert.equal(projectCallGraph(sample,'missing.ts').edges.length,0);assert.equal(all.completeness,'unknown');
 });
+
+test('canonical sampled overlay retains recursive calls and unresolved endpoints without mutating base',()=>{
+ const {projectCallSemantic}=require('../../src/modules/project-call-discovery');
+ const base={entities:[{id:'a',kind:'FILE',path:'a.ts'}],relationships:[],unresolved:[],completeness:{}};
+ const range={start:{line:1,character:0},end:{line:1,character:1}};
+ const source={sourceFile:'a.ts',sourceName:'f',sourceRange:range};
+ const overlay=projectCallSemantic(base,{relationships:[{...source,targetFile:'a.ts',targetName:'f',targetRange:range},{...source,targetFile:'outside.ts',targetName:'g',targetRange:range}]});
+ const call=overlay.relationships.find(e=>e.kind==='CALLS');assert.equal(call.source,call.target);assert.equal(overlay.unresolved.length,1);assert.equal(base.entities.length,1);assert.equal(base.relationships.length,0);assert.equal(overlay.completeness.semanticCompleteness,'unknown');
+});
