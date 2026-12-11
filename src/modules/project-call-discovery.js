@@ -39,7 +39,9 @@ function projectCallGraph(overlay, file='', relation='all', component='') {
   const admitted=(a,b)=>(!file||a===file||b===file)&&(!component||matches(a)||matches(b));
   const byId=new Map(overlay.entities.filter(e=>e.kind==='SYMBOL').map(e=>[e.id,e]));
   const nodes=new Map(),edges=[];
-  const add=e=>{nodes.set(e.id,{id:e.id,file:e.path,name:e.name,range:e.selectionRange});};
+  const versions=new Map();
+  for(const r of [...overlay.relationships,...overlay.unresolved])if(r.kind==='CALLS'&&Number.isSafeInteger(r.evidence?.documentVersion)){const v=r.evidence.documentVersion;versions.set(r.source,versions.has(r.source)&&versions.get(r.source)!==v?null:v);}
+  const add=e=>{nodes.set(e.id,{id:e.id,file:e.path,name:e.name,range:e.selectionRange,documentVersion:versions.get(e.id)});};
   for(const r of overlay.relationships){
     if(r.kind!=='CALLS'||relation==='unresolved')continue;
     const a=byId.get(r.source),b=byId.get(r.target);
@@ -83,4 +85,10 @@ function projectCallSemantic(base,sample) {
   }
   return {...base,entities,relationships,unresolved,completeness:{...base.completeness,scope:'file-graph-and-sampled-live-calls',semanticCompleteness:'unknown',truncated:Boolean(base.completeness.truncated||sample.truncated)}};
 }
-module.exports={discoverProjectCalls,projectCallGraph,projectCallSemantic};
+function validCallNavigation(node,document) {
+  if(!node||!Number.isSafeInteger(node.documentVersion)||node.documentVersion!==document.version)return false;
+  const valid=p=>Number.isSafeInteger(p?.line)&&p.line>=0&&p.line<document.lineCount&&Number.isSafeInteger(p.character)&&p.character>=0&&p.character<=document.lineAt(p.line).text.length;
+  const a=node.range?.start,b=node.range?.end;
+  return valid(a)&&valid(b)&&(a.line<b.line||(a.line===b.line&&a.character<=b.character));
+}
+module.exports={discoverProjectCalls,projectCallGraph,projectCallSemantic,validCallNavigation};
