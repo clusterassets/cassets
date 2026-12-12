@@ -74,3 +74,29 @@ test('exact endpoint pairs reconcile and unresolved incoming caller is retained'
  assert.equal(graph.nodes.find(n=>n.name==='f').documentVersion,2);
  assert.equal(graph.edges.find(e=>e.kind==='unresolved call').from,graph.nodes.find(n=>n.name==='external').id);
 });
+
+test('provider timeout and unavailable snapshot report incomplete coverage',async()=>{
+ const graph={nodes:[{id:'a.ts',type:'typescript'}]};
+ for(const status of ['timeout','busy','unavailable']){
+  const r=await discoverProjectCalls(graph,async()=>({status}),()=>true);
+  assert.equal(r.truncated,true);assert.equal(r.queried,0);
+ }
+});
+test('cancellation during provider response discards late evidence',async()=>{
+ let active=true;
+ const r=await discoverProjectCalls({nodes:[{id:'a.ts',type:'typescript'}]},async(file,opts)=>{
+  if(opts.relationship){active=false;return {status:'available',relationships:[{name:'late'}]};}
+  return {status:'available',documentVersion:1,symbols:[{kind:11,name:'f'}]};
+ },()=>active);
+ assert.equal(r.status,'cancelled');assert.equal(r.relationships.length,0);assert.equal(r.outgoing,1);assert.equal(r.incoming,0);
+});
+test('canonical range identity ignores property order and rejects reversed ranges',()=>{
+ const {projectCallSemantic,projectCallGraph}=require('../../src/modules/project-call-discovery');
+ const base={entities:[{id:'a',kind:'FILE',path:'a.ts'}],relationships:[],unresolved:[],completeness:{}};
+ const a={start:{line:0,character:0},end:{line:0,character:1}};
+ const b={end:{character:1,line:0},start:{character:0,line:0}};
+ const edge={sourceFile:'a.ts',sourceName:'f',sourceRange:a,targetFile:'a.ts',targetName:'f',targetRange:b};
+ const graph=projectCallGraph(projectCallSemantic(base,{relationships:[edge,{...edge,targetRange:{start:a.end,end:a.start}}]}));
+ assert.equal(graph.edges.filter(e=>e.from===e.to).length,1);
+ assert.equal(graph.edges.filter(e=>e.kind==='unresolved call').length,1);
+});

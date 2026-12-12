@@ -2,16 +2,17 @@
 // Explicit, bounded sampling. Provider results remain candidates.
 async function discoverProjectCalls(graph, request, current, progress=()=>{}) {
   const files=graph.nodes.filter(n=>['javascript','typescript','python','go','rust','java','csharp','cpp','c'].includes(n.type)).map(n=>n.id).sort();
-  const result={status:'available',eligible:files.length,attempted:0,available:0,queried:0,relationships:[],symbols:[],completeness:'unknown',truncated:false};
+  const result={status:'available',eligible:files.length,attempted:0,available:0,queried:0,incoming:0,outgoing:0,relationships:[],symbols:[],completeness:'unknown',truncated:false};
   const deadline=Date.now()+20000;
   const active=()=>current()&&Date.now()<deadline;
+  const finish=()=>{result.truncated=result.truncated||result.attempted<files.length||result.queried>=24||!active();if(!current())result.status='cancelled';return result;};
   for(const file of files.slice(0,12)){
     if(!active()||result.queried>=24)break;
     result.attempted++;progress(result.attempted,Math.min(files.length,12));
     const snapshot=await request(file,{});
     if(!active())break;
     if(snapshot.status==='busy'||snapshot.status==='timeout'){result.truncated=true;break;}
-    if(snapshot.status!=='available')continue;
+    if(snapshot.status!=='available'){result.truncated=true;continue;}
     result.available++;
     const callable=snapshot.symbols.filter(s=>[5,8,11].includes(s.kind));
     if(callable.length>4||snapshot.truncated)result.truncated=true;
@@ -19,12 +20,12 @@ async function discoverProjectCalls(graph, request, current, progress=()=>{}) {
       if(!active()||result.queried>=24)break;
       for(const direction of ['outgoing','incoming']){
       if(!active()||result.queried>=24){result.truncated=true;break;}
-      result.queried++;
+      result.queried++;result[direction]++;
       const response=await request(file,{relationship:direction,symbol,documentVersion:snapshot.documentVersion});
       if(!active())break;
       result.symbols.push({file,name:symbol.name,status:response.status,direction});
-      if(response.status==='busy'||response.status==='timeout'){result.truncated=true;return result;}
-      if(response.status!=='available')continue;
+      if(response.status==='busy'||response.status==='timeout'){result.truncated=true;return finish();}
+      if(response.status!=='available'){result.truncated=true;continue;}
       for(const r of response.relationships.slice(0,20)){
         result.relationships.push(direction==='incoming'?{sourceFile:r.file||null,sourceName:r.name,sourceRange:r.targetRange,targetFile:file,targetName:symbol.name,targetRange:symbol.selectionRange,targetDocumentVersion:snapshot.documentVersion,callsiteFile:r.callsiteFile,callsites:r.callsites,direction}:{sourceFile:file,sourceName:symbol.name,sourceRange:symbol.selectionRange,documentVersion:snapshot.documentVersion,callsiteFile:r.callsiteFile,callsites:r.callsites,targetFile:r.file||null,targetName:r.name,targetRange:r.targetRange,direction});
       }
@@ -32,9 +33,7 @@ async function discoverProjectCalls(graph, request, current, progress=()=>{}) {
       }
     }
   }
-  result.truncated=result.truncated||result.attempted<files.length||result.queried>=24||!active();
-  if(!current())result.status='cancelled';
-  return result;
+  return finish();
 }
 // Projection of sampled provider evidence; never merge overloads by name alone.
 function projectCallGraph(overlay, file='', relation='all', component='') {
@@ -73,6 +72,9 @@ function projectCallSemantic(base,sample) {
   const symbol=(path,name,range)=>{
     const file=files.get(path);
     if(!file||typeof name!=='string'||!valid(range?.start)||!valid(range?.end))return null;
+    const {start:a,end:b}=range;
+    if(a.line>b.line||(a.line===b.line&&a.character>b.character))return null;
+    range={start:{line:a.line,character:a.character},end:{line:b.line,character:b.character}};
     const id=createHash('sha256').update(JSON.stringify([file.id,'sample-symbol',name,range])).digest('hex');
     if(!seen.has(id)){
       seen.add(id);entities.push({id,kind:'SYMBOL',path,name,selectionRange:range,contentHash:null});
