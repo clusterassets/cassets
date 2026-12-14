@@ -58,11 +58,11 @@ async function collectNodePackages(folder, rootPackage, maxPackages = 200) {
 }
 
 async function analyze(folder, stack, intelligence, maxPackages = 200) {
-  if (!stack.node || !normalizeWorkspacePatterns(stack.package?.workspaces).length) {
+  if (!stack.node || !stack.package) {
     return { detected: false, packages: [], graph: { nodes: [], edges: [], outgoing: {} }, topo: { order: [], cyclic: false }, truncated: false };
   }
   const result = await collectNodePackages(folder, stack.package, maxPackages);
-  return { detected: true, ...result };
+  return { detected: true, scope: normalizeWorkspacePatterns(stack.package.workspaces).length ? 'declared-workspace' : 'root-package-only', ...result };
 }
 
 module.exports = { analyze, collectNodePackages };
