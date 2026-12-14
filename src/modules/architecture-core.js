@@ -3,10 +3,16 @@ const path = require('node:path').posix;
 const { analyzeFile, analyzerFor } = require('./architecture-analyzers');
 const {frameworkSignals}=require('./intelligence-core');
 function configurationInsights(contents) {
-  const signals=[], entries=[], configs=[];
+  const signals=[], entries=[], configs=[], infrastructure=[];
   const add=(name,file,method)=>signals.push({name,file,method});
   for(const [file,text] of contents) {
     const base=path.basename(file);
+    let kind=null;
+    if(base==='Dockerfile')kind='dockerfile';
+    else if(/^(?:docker-compose|compose)\.ya?ml$/.test(base))kind='compose';
+    else if(/\.tf$/.test(base))kind='terraform';
+    else if(/\.ya?ml$/.test(base)&&/^apiVersion:[ \t]*\S+/m.test(text)&&/^kind:[ \t]*\S+/m.test(text))kind='kubernetes-candidate';
+    if(kind)infrastructure.push({file,kind,method:kind==='kubernetes-candidate'?'manifest-text-signal':'filename',completeness:'unknown'});
     if(base==='package.json') {
       let pkg;try{pkg=JSON.parse(text);}catch{continue;}
       if(!pkg||typeof pkg!=='object'||Array.isArray(pkg))continue;
@@ -24,7 +30,7 @@ function configurationInsights(contents) {
     if(flag)for(const [name,present] of Object.entries(frameworkSignals(null,'',{[flag]:true})))if(present)add(name,file,'configuration-presence');
     if(analyzeFile(file,'').type==='manifest'||analyzeFile(file,'').type==='configuration'||flag)configs.push(file);
   }
-  return {signals:signals.slice(0,100),signalCount:signals.length,entries:entries.slice(0,100),entryCount:entries.length,configs:configs.slice(0,100),configCount:configs.length,completeness:'unknown'};
+  return {signals:signals.slice(0,100),signalCount:signals.length,entries:entries.slice(0,100),entryCount:entries.length,configs:configs.slice(0,100),configCount:configs.length,infrastructure:infrastructure.slice(0,100),infrastructureCount:infrastructure.length,completeness:'unknown'};
 }
 const RESOLUTIONS = ['', '.ts','.tsx','.js','.jsx','.mts','.cts','.mjs','.cjs',
   '/index.ts','/index.tsx','/index.js','/index.jsx','.py','/__init__.py','.go','.rs','.h','.hpp'];
