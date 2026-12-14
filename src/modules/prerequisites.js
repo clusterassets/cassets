@@ -1,17 +1,20 @@
-const vscode = require('vscode');
 const cp = require('child_process');
 
 function checkCommand(command, args = ['--version']) {
   return new Promise(resolve => {
     let child;
+    const windowsNpm = process.platform === 'win32' && command === 'npm' && args.length === 1 && args[0] === '--version';
+    // Fixed command only; never interpolate project-controlled arguments into a shell.
+    const executable = windowsNpm ? require('node:path').win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe') : command;
+    const argv = windowsNpm ? ['/d', '/c', 'npm.cmd --version'] : args;
     try {
-      child = cp.spawn(command, args, {
+      child = cp.spawn(executable, argv, {
         windowsHide: true,
         shell: false,
         stdio: ['ignore', 'pipe', 'pipe']
       });
     } catch {
-      resolve({ available: false, version: null });
+      resolve({ available: false, version: null, status: 'unverified' });
       return;
     }
 
@@ -19,21 +22,21 @@ function checkCommand(command, args = ['--version']) {
     let stderr = '';
     const timer = setTimeout(() => {
       try { child.kill(); } catch {}
-      resolve({ available: false, version: null, timeout: true });
+      resolve({ available: false, version: null, timeout: true, status: 'timeout' });
     }, 3500);
 
-    child.stdout?.on('data', d => { stdout += d.toString(); });
-    child.stderr?.on('data', d => { stderr += d.toString(); });
+    child.stdout?.on('data', d => { stdout = (stdout + d.toString()).slice(0, 4096); });
+    child.stderr?.on('data', d => { stderr = (stderr + d.toString()).slice(0, 4096); });
 
     child.on('error', () => {
       clearTimeout(timer);
-      resolve({ available: false, version: null });
+      resolve({ available: false, version: null, status: 'unverified' });
     });
 
     child.on('close', code => {
       clearTimeout(timer);
       const text = (stdout || stderr).trim().split(/\r?\n/)[0] || null;
-      resolve({ available: code === 0, version: text });
+      resolve({ available: code === 0, version: code === 0 ? text : null, status: code === 0 ? 'available' : 'unverified' });
     });
   });
 }
@@ -49,7 +52,7 @@ async function evaluate(stack, intelligence) {
   if (stack.node) {
     await add('node', 'Node.js', 'node', ['--version'], true, 'Node project detected.');
     const pm = intelligence.runtime?.packageManager?.name || stack.packageManager;
-    if (pm) await add(`pm:${pm}`, pm, pm, ['--version'], true, `Repository package manager is ${pm}.`);
+    if (['npm', 'pnpm', 'yarn', 'bun'].includes(pm)) await add(`pm:${pm}`, pm, pm, ['--version'], true, `Repository package manager is ${pm}.`);
   }
   if (stack.python) await add('python', 'Python', 'python', ['--version'], true, 'Python project detected.');
   if (stack.dotnet) await add('dotnet', '.NET SDK', 'dotnet', ['--version'], true, '.NET project detected.');
