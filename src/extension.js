@@ -420,7 +420,7 @@ async function checkPrerequisites() {
   }));
 
   await vscode.window.showQuickPick(items, {
-    title: `CAssets Developer Prerequisites — ${result.ready ? 'Ready' : `${result.missingRequired.length} missing`}`,
+    title: `CAssets Developer Prerequisites — ${result.ready ? 'Ready' : `${result.missingRequired.length} unverified`}`,
     placeHolder: 'CAssets checks availability only. It does not install tools automatically.'
   });
 }
@@ -510,7 +510,7 @@ async function howToRun() {
 
   if (!guide.ready) {
     const missing = guide.missingPrerequisites.map(x => x.label).join(', ');
-    vscode.window.showWarningMessage(`CAssets: install/activate required prerequisites first: ${missing}.`);
+    vscode.window.showWarningMessage(`CAssets: unable to verify required tools: ${missing}. Check the extension host environment before running scripts.`);
     return;
   }
 
@@ -876,7 +876,7 @@ async function activate(context) {
       if (cassetsConfig().get('prerequisites.checkOnOpen', false)) {
         const result = await prerequisites.evaluate(stack, intelligence);
         if (!result.ready && cassetsConfig().get('notifications', true)) {
-          vscode.window.setStatusBarMessage(`$(warning) CAssets: ${result.missingRequired.length} prerequisite(s) missing`, 6000);
+          vscode.window.setStatusBarMessage(`$(warning) CAssets: ${result.missingRequired.length} prerequisite(s) unverified`, 6000);
         }
       }
     } catch {}
