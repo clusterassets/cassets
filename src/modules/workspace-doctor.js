@@ -52,10 +52,10 @@ function diagnose(stack, intelligence, prerequisites, graph) {
   const results = [];
   for (const check of prerequisites?.checks || []) {
     if (!check.available) results.push(diagnostic(
-      'tool.' + check.id, check.required ? 'error' : 'warning',
-      check.label + ' unavailable', check.timeout ? 'Version check timed out.' : 'Required tool was not detected.',
+      'tool.' + check.id, 'warning',
+      check.label + ' not verified', check.timeout ? 'Version check timed out.' : check.status === 'unsupported' ? 'This package manager is not supported by the probe.' : 'CodeSight could not verify this tool in the extension host.',
       check.reason + ' Command: ' + check.command,
-      'Install or activate the expected tool, then run Workspace Doctor again.'
+      'Check the tool in the integrated terminal and refresh readiness. Source exploration can continue.'
     ));
   }
   if (stack.node) {

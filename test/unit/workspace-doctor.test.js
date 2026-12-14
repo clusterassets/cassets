@@ -11,15 +11,17 @@ test('supported Node version comparisons', () => {
   assert.equal(satisfies('v24.0.0', '>=22 || >=24'), true);
   assert.equal(satisfies('v24.0.0', 'latest'), null);
 });
-test('missing required tools and runtime mismatches are evidence-linked', () => {
+test('unverified required tools and confirmed runtime mismatches retain distinct evidence severity', () => {
   const result = diagnose({ node: true, package: { engines: { node: '>=24' } } },
     { runtime: {} }, { checks: [
       { id: 'node', label: 'Node.js', command: 'node', available: true, version: 'v22.4.0', required: true },
       { id: 'pm:npm', label: 'npm', command: 'npm', available: false, required: true, reason: 'npm project' }
     ] }, null);
-  assert.equal(result.counts.error, 2);
-  assert.ok(result.diagnostics.some(x => x.id === 'runtime.node.mismatch'));
-  assert.ok(result.diagnostics.some(x => x.id === 'tool.pm:npm'));
+  assert.equal(result.counts.error, 1);
+  assert.equal(result.counts.warning, 1);
+  assert.equal(result.diagnostics.length, 2);
+  assert.equal(result.diagnostics.find(x => x.id === 'runtime.node.mismatch')?.severity, 'error');
+  assert.equal(result.diagnostics.find(x => x.id === 'tool.pm:npm')?.severity, 'warning');
 });
 test('healthy and incomplete graph cases', () => {
   const empty = diagnose({}, {}, { checks: [] }, null);

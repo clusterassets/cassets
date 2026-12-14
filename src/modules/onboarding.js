@@ -6,7 +6,7 @@ function recommendCommands(stack, intelligence, prereqs) {
   const commands = [];
   const pm = intelligence.runtime?.packageManager?.name || stack.packageManager;
 
-  if (stack.node) {
+  if (stack.node && ['npm','pnpm','yarn','bun'].includes(pm)) {
     commands.push({ kind: 'install', command: `${pm} install`, confidence: 'high' });
     for (const script of ['dev', 'start', 'test', 'build', 'lint']) {
       if (stack.scripts?.[script]) {
@@ -53,9 +53,9 @@ function buildGuide(folderName, stack, intelligence, prereqs, workspaceGraph) {
 
   return {
     folderName,
-    ready: !missing.length,
+    ready: prereqs?.ready === true && !missing.length,
     runtime: intelligence.runtime,
-    monorepo: workspaceGraph?.detected || intelligence.summary?.monorepo || false,
+    monorepo: workspaceGraph?.scope === 'declared-workspace' || intelligence.summary?.monorepo || false,
     packageCount: workspaceGraph?.packages?.length || 0,
     missingPrerequisites: missing,
     commands,

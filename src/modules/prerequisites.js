@@ -1,4 +1,5 @@
 const cp = require('child_process');
+const os = require('node:os');
 
 function checkCommand(command, args = ['--version']) {
   return new Promise(resolve => {
@@ -10,6 +11,8 @@ function checkCommand(command, args = ['--version']) {
     try {
       child = cp.spawn(executable, argv, {
         windowsHide: true,
+        cwd: os.homedir(),
+        env: windowsNpm ? {...process.env, NoDefaultCurrentDirectoryInExePath: '1'} : process.env,
         shell: false,
         stdio: ['ignore', 'pipe', 'pipe']
       });
@@ -53,6 +56,7 @@ async function evaluate(stack, intelligence) {
     await add('node', 'Node.js', 'node', ['--version'], true, 'Node project detected.');
     const pm = intelligence.runtime?.packageManager?.name || stack.packageManager;
     if (['npm', 'pnpm', 'yarn', 'bun'].includes(pm)) await add(`pm:${pm}`, pm, pm, ['--version'], true, `Repository package manager is ${pm}.`);
+    else if (pm) checks.push({id:'pm:unsupported',label:'Package manager',command:null,required:true,reason:'Declared package manager is unsupported.',available:false,version:null,status:'unsupported'});
   }
   if (stack.python) await add('python', 'Python', 'python', ['--version'], true, 'Python project detected.');
   if (stack.dotnet) await add('dotnet', '.NET SDK', 'dotnet', ['--version'], true, '.NET project detected.');
