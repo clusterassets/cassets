@@ -28,6 +28,18 @@ function configurationInsights(contents) {
 }
 const RESOLUTIONS = ['', '.ts','.tsx','.js','.jsx','.mts','.cts','.mjs','.cjs',
   '/index.ts','/index.tsx','/index.js','/index.jsx','.py','/__init__.py','.go','.rs','.h','.hpp'];
+// TypeScript source substitution for explicit emitted JavaScript extensions.
+function resolveLocal(base,names,typescript=false) {
+  if(typescript){
+    const suffixes={'.js':['.ts','.tsx'],'.jsx':['.tsx'],'.mjs':['.mts'],'.cjs':['.cts']};
+    const ext=path.extname(base);
+    for(const suffix of suffixes[ext]||[]){
+      const candidate=base.slice(0,-ext.length)+suffix;
+      if(names.has(candidate))return candidate;
+    }
+  }
+  return RESOLUTIONS.map(ext=>base+ext).find(candidate=>names.has(candidate));
+}
 function normalize(value) { return String(value).replace(/\\/g, '/').replace(/^\.\//, ''); }
 function extractDependencies(source) { return analyzeFile('source.ts', source).references; }
 
@@ -61,14 +73,14 @@ function resolveAlias(from, specifier, contents, names) {
       if (typeof target !== 'string') continue;
       const base = path.normalize(path.join(config.base, target.replace(/\*/g, middle)));
       if (base === '..' || base.startsWith('../') || path.isAbsolute(base)) continue;
-      const found = RESOLUTIONS.map(ext => base + ext).find(candidate => names.has(candidate));
+      const found = resolveLocal(base,names,/\.[cm]?tsx?$/.test(from));
       if (found) return { target: found, mapped };
     }
   }
   if (config.base && config.base !== '.') {
     const base = path.normalize(path.join(config.base, specifier));
     if (base !== '..' && !base.startsWith('../') && !path.isAbsolute(base))
-      return { target: RESOLUTIONS.map(ext => base + ext).find(candidate => names.has(candidate)) || null, mapped };
+      return { target: resolveLocal(base,names,/\.[cm]?tsx?$/.test(from)) || null, mapped };
   }
   return { target: null, mapped };
 }
@@ -118,7 +130,7 @@ function discover(files, options = {}) {
         unresolved.push({ from, specifier, line: dep.line, reason: 'outside-workspace' });
         continue;
       }
-      const target = RESOLUTIONS.map(ext => base + ext).find(candidate => names.has(candidate));
+      const target = resolveLocal(base,names,/\.[cm]?tsx?$/.test(from));
       if (target) edges.push({ from, to: target, kind: dep.kind,
         evidence: { file: from, line: dep.line, specifier, analyzer: analyzed.analyzer },
         confidence: 'static-reference' });
